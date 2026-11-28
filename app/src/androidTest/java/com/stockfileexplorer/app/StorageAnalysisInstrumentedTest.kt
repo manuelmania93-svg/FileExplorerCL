@@ -119,8 +119,11 @@ class StorageAnalysisInstrumentedTest {
         screenshot("sfe-storage-analysis-pyramid-${if (german) "de" else "en"}")
         // The pyramid defaults to the simple top-5 view; the full breakdown
         // (now the single category list) opens via the chart's arrow button.
-        device.wait(androidx.test.uiautomator.Until.findObject(
-            androidx.test.uiautomator.By.res("analysis_pyramid_toggle")), 30000)!!.click()
+        // Cold emulator + German locale have pushed the first analysis render past 30s
+        // (runs 141142945111 and friends), so allow 60s before calling it missing.
+        (device.wait(androidx.test.uiautomator.Until.findObject(
+            androidx.test.uiautomator.By.res("analysis_pyramid_toggle")), 60000)
+            ?: throw AssertionError("analysis pyramid toggle missing after 60s")).click()
         device.waitForIdle()
         assertTrue("expanded view opens", device.wait(androidx.test.uiautomator.Until.gone(
             androidx.test.uiautomator.By.textContains(if (german) "Die 5 größten Kategorien" else "The 5 largest categories")), 10000))

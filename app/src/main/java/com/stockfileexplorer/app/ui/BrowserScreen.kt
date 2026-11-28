@@ -736,9 +736,9 @@ fun BrowserScreen(
         TextInputDialog(
             title = stringResource(R.string.rename),
             initialValue = target.name,
-            helperText = stringResource(R.string.rename_whole_name),
             validate = { com.stockfileexplorer.app.data.Rename.validName(it) },
-            confirmLabel = stringResource(R.string.rename),
+            confirmLabel = stringResource(android.R.string.ok),
+            copyable = true,
             onConfirm = { newName ->
                 renameTarget = null
                 selection = emptySet()

@@ -56,6 +56,8 @@
     <string name="view_section">View</string>
     <string name="misc_section">More</string>
     <string name="rename">Rename</string>
+    <string name="copy_filename">Copy filename</string>
+    <string name="filename_copied">Filename copied</string>
     <string name="delete">Delete</string>
     <string name="share">Share</string>
     <string name="delete_confirm_title">Move %1$d item(s) to Papierkorb?</string>

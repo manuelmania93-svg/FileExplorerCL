@@ -344,8 +344,8 @@ fun IndexedFilesScreen(category: FileCategory?, title: String, onBack: () -> Uni
     }
     rename?.let { item ->
         TextInputDialog(title = stringResource(R.string.rename), initialValue = item.name,
-            helperText = stringResource(R.string.rename_whole_name), validate = { Rename.validName(it) },
-            confirmLabel = stringResource(R.string.rename), onConfirm = { name ->
+            validate = { Rename.validName(it) },
+            confirmLabel = stringResource(android.R.string.ok), copyable = true, onConfirm = { name ->
                 rename = null
                 scope.launch {
                     val ok = withContext(Dispatchers.IO) { Rename.move(item.file, name) }

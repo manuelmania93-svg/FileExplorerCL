@@ -56,6 +56,8 @@
     <string name="view_section">Ansicht</string>
     <string name="misc_section">Sonstiges</string>
     <string name="rename">Umbenennen</string>
+    <string name="copy_filename">Dateiname kopieren</string>
+    <string name="filename_copied">Dateiname kopiert</string>
     <string name="delete">Löschen</string>
     <string name="share">Teilen</string>
     <string name="delete_confirm_title">%1$d Element(e) in den Papierkorb verschieben?</string>

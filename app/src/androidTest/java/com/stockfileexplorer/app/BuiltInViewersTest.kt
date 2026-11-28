@@ -207,8 +207,8 @@ class BuiltInViewersTest {
         assertNotNull(input)
         assertEquals("sample-picture.jpg", input.text)
         input.text = "renamed-picture.jpg"
-        device.wait(Until.hasObject(By.text("Rename")), 5000)
-        val button = device.findObjects(By.text("Rename")).maxBy { it.visibleBounds.centerY() }
+        val button = device.wait(Until.findObject(By.res("dialog_confirm")), 5000)
+        assertNotNull("rename dialog confirm button", button)
         device.click(button.visibleBounds.centerX(), button.visibleBounds.centerY())
         waitText("renamed-picture.jpg")
         assertFalse("old name still present", File(root,"sample-picture.jpg").exists())
@@ -239,9 +239,22 @@ class BuiltInViewersTest {
         val input = device.wait(Until.findObject(By.clazz("android.widget.EditText")), 5000)
         assertEquals("rename-me.mp4", input.text)
         screenshot("rename-whole-name")
+        // The small C button under the field copies the current filename to the clipboard.
+        val copyBtn = device.wait(Until.findObject(By.res("dialog_copy_name")), 5000)
+        assertNotNull("C copy button in rename dialog", copyBtn)
+        copyBtn.click()
+        val clipboard = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+            .getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+        var copied: String? = null
+        val copyDeadline = android.os.SystemClock.uptimeMillis() + 5000
+        while (android.os.SystemClock.uptimeMillis() < copyDeadline && copied != "rename-me.mp4") {
+            copied = clipboard.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString()
+            if (copied != "rename-me.mp4") Thread.sleep(100)
+        }
+        assertEquals("C button copies the current filename", "rename-me.mp4", copied)
         input.text = "renamed.txt"
-        device.wait(Until.hasObject(By.text("Rename")), 5000)
-        val button = device.findObjects(By.text("Rename")).maxBy { it.visibleBounds.centerY() }
+        val button = device.wait(Until.findObject(By.res("dialog_confirm")), 5000)
+        assertNotNull("rename dialog confirm button", button)
         val bounds = button.visibleBounds
         device.click(bounds.centerX(), bounds.centerY())
         openInList("renamed.txt")

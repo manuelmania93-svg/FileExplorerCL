@@ -141,6 +141,12 @@ class BuiltInViewersTest {
         val seekBounds = seek.visibleBounds
         device.click(seekBounds.left + seekBounds.width() * 3 / 4, seekBounds.centerY())
         waitDesc("Play");device.findObject(By.desc("Play")).click();waitDesc("Playing");screenshot("video-resumed")
+        // Two fingers pinch-zoom the video; the surface reports the scale for the test.
+        device.findObject(By.res("video_remote_surface")).pinchOpen(0.5f)
+        val scaleTag = device.wait(Until.findObject(By.res("video_scale")), 5000)
+            ?: throw AssertionError("video scale readout missing")
+        assertNotEquals("pinch zooms the video in", "1.00", scaleTag.text)
+        screenshot("video-zoomed")
         device.pressBack()
         mainAndDownload()
         for (name in listOf("sample-bundle.zip", "sample-rar4.rar", "sample-rar5.rar")) {

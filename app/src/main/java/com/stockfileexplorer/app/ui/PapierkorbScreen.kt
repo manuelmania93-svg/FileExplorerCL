@@ -52,6 +52,13 @@ fun PapierkorbScreen(onBack: () -> Unit) {
         )
         Text(stringResource(R.string.papierkorb_note), style = MaterialTheme.typography.bodySmall,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
+        if (loaded && entries.isNotEmpty()) {
+            // How much the trash holds: the headline number for "how much do I free".
+            Text(stringResource(R.string.papierkorb_total,
+                FileLogic.formatSize(entries.sumOf { it.sizeBytes })),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(horizontal = 16.dp).testTag("papierkorb_total"))
+        }
         if (loaded && entries.isEmpty()) {
             Text(stringResource(R.string.papierkorb_empty), Modifier.padding(16.dp))
         } else LazyColumn(Modifier.fillMaxSize()) {
@@ -113,7 +120,8 @@ fun PapierkorbScreen(onBack: () -> Unit) {
     if (confirmEmpty) {
         ConfirmDialog(
             title = stringResource(R.string.papierkorb_empty_confirm_title),
-            body = stringResource(R.string.papierkorb_empty_confirm_body),
+            body = stringResource(R.string.papierkorb_empty_confirm_body,
+                FileLogic.formatSize(entries.sumOf { it.sizeBytes })),
             confirmLabel = stringResource(R.string.papierkorb_empty_action),
             onConfirm = {
                 confirmEmpty = false

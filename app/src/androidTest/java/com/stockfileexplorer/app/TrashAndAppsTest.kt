@@ -38,8 +38,9 @@ class TrashAndAppsTest {
     private val capture = InstrumentationRegistry.getArguments().getString("capture", "trash")
 
     private fun waitText(value: String, timeout: Long = 15000) = device.wait(Until.findObject(By.text(value)), timeout)
-    private fun waitTextContains(value: String, timeout: Long = 15000) = device.wait(Until.findObject(By.textContains(value)), timeout)
         ?: throw AssertionError("Missing UI text: $value")
+    private fun waitTextContains(value: String, timeout: Long = 15000) = device.wait(Until.findObject(By.textContains(value)), timeout)
+        ?: throw AssertionError("Missing UI text containing: $value")
     private fun waitRes(value: String, timeout: Long = 15000) = device.wait(Until.findObject(By.res(value)), timeout)
         ?: throw AssertionError("Missing UI res: $value")
     private fun screenshot(name: String) {
@@ -70,6 +71,9 @@ class TrashAndAppsTest {
     @Test
     fun papierkorbEmptyDeletesOnlyTrashPayloads() {
         prepare()
+        // Suites before this one can leave their own trashed fixtures behind; start
+        // from an empty bin so the size assertions below are exact.
+        Trash.empty()
         // Synthetic fixture in Download, moved into the Papierkorb through the app's
         // own trash mechanism. Nothing outside the bin may be touched by emptying.
         val download = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)

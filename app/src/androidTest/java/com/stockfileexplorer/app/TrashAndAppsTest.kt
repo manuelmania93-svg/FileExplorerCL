@@ -38,6 +38,7 @@ class TrashAndAppsTest {
     private val capture = InstrumentationRegistry.getArguments().getString("capture", "trash")
 
     private fun waitText(value: String, timeout: Long = 15000) = device.wait(Until.findObject(By.text(value)), timeout)
+    private fun waitTextContains(value: String, timeout: Long = 15000) = device.wait(Until.findObject(By.textContains(value)), timeout)
         ?: throw AssertionError("Missing UI text: $value")
     private fun waitRes(value: String, timeout: Long = 15000) = device.wait(Until.findObject(By.res(value)), timeout)
         ?: throw AssertionError("Missing UI res: $value")
@@ -82,10 +83,13 @@ class TrashAndAppsTest {
         start { putExtra("papierkorb", true) }
         waitText(label("Papierkorb", "Papierkorb"))
         waitText("sfe-trash-fixture.txt")
+        // The screen shows how much the trash holds, and the empty confirmation names it.
+        waitText(label("Total: 13 B", "Insgesamt: 13 B"))
         screenshot("1-trash-with-fixture")
 
         device.findObject(By.text(label("Empty Papierkorb", "Papierkorb leeren"))).click()
         waitText(label("Empty the Papierkorb?", "Papierkorb leeren?"))
+        waitTextContains(label("frees 13 B", "gibt 13 B frei"))
         screenshot("2-empty-confirm")
         device.findObject(By.res("dialog_confirm")).click()
 

@@ -244,7 +244,8 @@
     <string name="restricted_kept_files">Im Ordner verbliebene Dateien: %1$s</string>
     <string name="papierkorb_empty_action">Papierkorb leeren</string>
     <string name="papierkorb_empty_confirm_title">Papierkorb leeren?</string>
-    <string name="papierkorb_empty_confirm_body">Alle Elemente im Papierkorb werden endgültig gelöscht. Das kann nicht rückgängig gemacht werden.</string>
+    <string name="papierkorb_empty_confirm_body">Alle Elemente im Papierkorb werden endgültig gelöscht. Das gibt %1$s frei und kann nicht rückgängig gemacht werden.</string>
+    <string name="papierkorb_total">Insgesamt: %1$s</string>
     <string name="papierkorb_emptied">Papierkorb geleert</string>
     <string name="downloads">Downloads</string>
     <string name="cat_apk">APK</string>

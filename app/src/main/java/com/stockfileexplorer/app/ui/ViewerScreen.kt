@@ -176,7 +176,9 @@ fun ViewerScreen(initialFiles: List<File>, startIndex: Int, onBack: () -> Unit) 
             confirmDelete = false
             val target = current
             scope.launch {
-                val ok = withContext(Dispatchers.IO) { com.stockfileexplorer.app.data.Trash.moveToTrash(target) }
+                // A file that already vanished behind the app counts as deleted, so a
+                // stale ghost closes out instead of toasting a failure.
+                val ok = withContext(Dispatchers.IO) { !target.exists() || com.stockfileexplorer.app.data.Trash.moveToTrash(target) }
                 if (ok) {
                     com.stockfileexplorer.app.data.FileIndex.removed(listOf(target))
                     com.stockfileexplorer.app.data.FileIndex.invalidate()

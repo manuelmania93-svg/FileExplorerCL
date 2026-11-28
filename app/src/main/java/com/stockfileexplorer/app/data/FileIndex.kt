@@ -303,6 +303,23 @@ object FileIndex {
             while (c.moveToNext()) rows.add(FileItem(File(c.getString(0)), c.getString(1), false,
                 c.getLong(2), c.getLong(3), 0, FileCategory.entries[c.getInt(4)]))
         }
+        // Rows whose files vanished behind the app's back (deleted in another app or an
+        // earlier failed cleanup) are ghosts: only the daily walk prunes them, so Recent
+        // keeps offering files that cannot be opened or deleted. Check the rows being
+        // shown and drop the missing ones. Skip the whole check when storage itself is
+        // unreadable - every existence check would false-positive and wipe the index.
+        if (rows.isNotEmpty() && Environment.getExternalStorageDirectory().canRead()) {
+            val ghosts = rows.filter { !it.file.exists() }
+            if (ghosts.isNotEmpty()) {
+                rows.removeAll(ghosts)
+                helper?.writableDatabase?.let { db ->
+                    ghosts.chunked(100).forEach { chunk ->
+                        db.delete("files", "path IN (${chunk.joinToString(",") { "?" }})",
+                            chunk.map { it.file.absolutePath }.toTypedArray())
+                    }
+                }
+            }
+        }
         Page(rows.take(limit), rows.size > limit)
     }
 

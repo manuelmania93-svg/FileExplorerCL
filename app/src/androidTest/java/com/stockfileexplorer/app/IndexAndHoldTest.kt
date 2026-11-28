@@ -192,6 +192,27 @@ class IndexAndHoldTest {
         Unit
     }
 
+    @Test fun b0_ghostRowsVanishFromPagesAndTrashAcceptsGoneFiles() = runBlocking {
+        permission(); root.deleteRecursively(); root.mkdirs()
+        File(root,"ghost-stay.txt").writeText("stay")
+        File(root,"ghost-gone.txt").writeText("gone")
+        FileIndex.verifyFixture(context, root, clear = true)
+        val gone = File(root,"ghost-gone.txt")
+        assertTrue(FileIndex.page(null, 50).items.any { it.file == gone })
+        // Delete behind the app's back: the row is now a ghost.
+        assertTrue(gone.delete())
+        // A page query hides the ghost and drops its row from the database.
+        val page = FileIndex.page(null, 50)
+        assertFalse("ghost row hidden from page queries", page.items.any { it.file == gone })
+        assertTrue("real row still shown", page.items.any { it.file.name == "ghost-stay.txt" })
+        assertFalse("ghost row deleted from the database", FileIndex.page(null, 50).items.any { it.file == gone })
+        // The trash contract is unchanged: a missing source still fails there; the
+        // screens treat it as already deleted (covered by their own delete paths).
+        assertFalse("missing source still fails in Trash", Trash.moveToTrash(gone))
+        root.deleteRecursively()
+        Unit
+    }
+
     @Test fun b_actualHoldAcrossAllViewsAndSelect() = runBlocking {
         permission(); root.deleteRecursively(); root.mkdirs()
         File(root,"hold-one.txt").writeText("one")

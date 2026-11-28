@@ -360,7 +360,9 @@ fun IndexedFilesScreen(category: FileCategory?, title: String, onBack: () -> Uni
         onConfirm = {
             val targets = deletes; deletes = emptyList(); selection = emptySet()
             scope.launch {
-                val results = withContext(Dispatchers.IO) { targets.map { it to com.stockfileexplorer.app.data.Trash.moveToTrash(it) } }
+                // A row whose file already vanished is a stale index ghost: deleting it
+                // succeeds by definition and drops the row, instead of failing the batch.
+                val results = withContext(Dispatchers.IO) { targets.map { it to (if (it.exists()) com.stockfileexplorer.app.data.Trash.moveToTrash(it) else true) } }
                 FileIndex.removed(results.filter { it.second }.map { it.first })
                 val ok = results.all { it.second }
                 Toast.makeText(context, if (ok) R.string.deleted_ok else R.string.delete_failed, Toast.LENGTH_SHORT).show()

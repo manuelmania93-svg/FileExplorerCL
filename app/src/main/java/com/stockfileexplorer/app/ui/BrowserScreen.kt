@@ -773,8 +773,10 @@ fun BrowserScreen(
                 val toDelete = selection
                 selection = emptySet()
                 scope.launch {
+                    // A selection entry whose file already vanished is a stale ghost:
+                    // deleting it succeeds by definition and drops it, not a failure.
                     val results = withContext(Dispatchers.IO) {
-                        toDelete.map { File(it) }.map { it to com.stockfileexplorer.app.data.Trash.moveToTrash(it) }
+                        toDelete.map { File(it) }.map { it to (if (it.exists()) com.stockfileexplorer.app.data.Trash.moveToTrash(it) else true) }
                     }
                     com.stockfileexplorer.app.data.FileIndex.removed(results.filter { it.second }.map { it.first })
                     val allOk = results.all { it.second }

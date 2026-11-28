@@ -32,6 +32,9 @@ class RemoteAndSearchTest {
     }
     private fun text(value: String) = device.wait(Until.findObject(By.text(value)), 20000)
         ?: throw AssertionError("Missing text: $value")
+    // The player chrome is icon-only; play state lives in content descriptions.
+    private fun desc(value: String) = device.wait(Until.findObject(By.desc(value)), 20000)
+        ?: throw AssertionError("Missing desc: $value")
     private fun tag(value: String) = device.wait(Until.findObject(By.res(value)), 20000)
         ?: throw AssertionError("Missing tag: $value")
     private fun screenshot(name: String) {
@@ -62,10 +65,10 @@ class RemoteAndSearchTest {
     @Test fun realRemoteKeysSeekToggleRepeatAndLeaveWithoutTouch() {
         setup()
         text("Downloads").click(); text("RemoteSamples").click(); text("remote-video.mp4").click()
-        text("Playing")
+        desc("Playing")
         screenshot("video-initial-focus")
         // Default focus is the video. The press that opened it must not immediately pause it.
-        device.pressDPadCenter(); text("Paused")
+        device.pressDPadCenter(); desc("Paused")
         device.pressDPadRight(); waitPosition { it in 10..12 }
         Thread.sleep(1500) // seekTo is asynchronous; inspect the decoded fixture burn-in, not optimistic UI
         screenshot("video-paused-decoded-10s")
@@ -79,14 +82,14 @@ class RemoteAndSearchTest {
         inst.sendKeySync(KeyEvent(0, 0, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_CENTER, 0))
         inst.sendKeySync(KeyEvent(0, 0, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_CENTER, 1))
         inst.sendKeySync(KeyEvent(0, 0, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_CENTER, 0))
-        text("Playing")
-        device.pressDPadCenter(); text("Paused")
+        desc("Playing")
+        device.pressDPadCenter(); desc("Paused")
         screenshot("video-seek-paused")
         device.pressDPadUp()
         assertTrue("Up moves focus to Play/Pause", device.wait(Until.hasObject(By.res("video_play_pause").focused(true)), 3000))
         screenshot("video-play-button-focus")
-        device.pressDPadCenter(); text("Playing")
-        device.pressDPadCenter(); text("Paused")
+        device.pressDPadCenter(); desc("Playing")
+        device.pressDPadCenter(); desc("Paused")
         device.pressDPadDown()
         assertTrue("Down returns focus to video", device.wait(Until.hasObject(By.res("video_remote_surface").focused(true)), 3000))
         repeat(5) { device.pressDPadRight() }
@@ -98,7 +101,7 @@ class RemoteAndSearchTest {
         device.pressDPadRight(); waitPosition { it in 29..30 }
         device.pressDPadCenter()
         Thread.sleep(1800) // the remaining fraction must play through and finish naturally
-        text("Paused")
+        desc("Paused")
         waitPosition { it in 29..30 }
         screenshot("video-natural-end")
         device.pressBack(); text("remote-video.mp4")

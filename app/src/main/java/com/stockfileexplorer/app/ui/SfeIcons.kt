@@ -7,6 +7,13 @@ import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.unit.dp
 
 object SfeIcons {
+    val Pause: ImageVector by lazy { icon("Pause", "M6,19h4V5H6V19z M14,5v14h4V5H14z") }
+    val SkipPrevious: ImageVector by lazy { icon("SkipPrevious", "M6,6h2v12H6V6z M9.5,12l8.5,6V6L9.5,12z") }
+    val SkipNext: ImageVector by lazy { icon("SkipNext", "M6,18l8.5,-6L6,6V18z M16,6h2v12h-2V6z") }
+    val ScreenRotation: ImageVector by lazy { icon("ScreenRotation", "M16.48,2.52c3.27,1.55 5.61,4.72 5.97,8.48h1.5C23.44,4.84 18.29,0 12,0l-0.66,0.03 3.81,3.81 1.33,-1.32zM10.23,1.75c-0.59,-0.59 -1.54,-0.59 -2.12,0L1.75,8.11c-0.59,0.59 -0.59,1.54 0,2.12l12.02,12.02c0.59,0.59 1.54,0.59 2.12,0l6.36,-6.36c0.59,-0.59 0.59,-1.54 0,-2.12L10.23,1.75zM14.83,21.19L2.81,9.17l6.36,-6.36 12.02,12.02 -6.36,6.36zM7.52,21.48C4.25,19.94 1.91,16.76 1.55,13H0.05C0.56,19.16 5.71,24 12,24l0.66,-0.03 -3.81,-3.81 -1.33,1.32z") }
+    val PictureInPicture: ImageVector by lazy { icon("PictureInPicture", "M19,11h-8v6h8V11z M21,3H3C1.9,3 1,3.9 1,5v14c0,1.1 0.9,1.99 2,1.99h18c1.1,0 2,-0.9 2,-2V5C23,3.9 22.1,3 21,3z M21,19.01H3V4.99h18V19.01z") }
+    val AspectFit: ImageVector by lazy { icon("AspectFit", "M19,12h-2v3h-3v2h5V12z M7,9h3V7H5v5h2V9z M21,3H3C1.9,3 1,3.9 1,5v14c0,1.1 0.9,2 2,2h18c1.1,0 2,-0.9 2,-2V5C23,3.9 22.1,3 21,3z M21,19.01H3V4.99h18V19.01z") }
+    val LockOpen: ImageVector by lazy { icon("LockOpen", "M12,17c1.1,0 2,-0.9 2,-2s-0.9,-2 -2,-2 -2,0.9 -2,2 0.9,2 2,2zM18,8h-1V6c0,-2.76 -2.24,-5 -5,-5S7,3.24 7,6h1.9c0,-1.71 1.39,-3.1 3.1,-3.1 1.71,0 3.1,1.39 3.1,3.1v2H6c-1.1,0 -2,0.9 -2,2v10c0,1.1 0.9,2 2,2h12c1.1,0 2,-0.9 2,-2V10C20,8.9 19.1,8 18,8zM18,20H6V10h12V20z") }
     val ContentPaste: ImageVector by lazy { icon("ContentPaste", "M19,2h-4.18C14.4,0.84 13.3,0 12,0c-1.3,0 -2.4,0.84 -2.82,2H5c-1.1,0 -2,0.9 -2,2v16c0,1.1 0.9,2 2,2h14c1.1,0 2,-0.9 2,-2V4c0,-1.1 -0.9,-2 -2,-2zM12,2c0.55,0 1,0.45 1,1s-0.45,1 -1,1 -1,-0.45 -1,-1 0.45,-1 1,-1zM19,20H5V4h2v3h10V4h2v16z") }
     val Duplicate: ImageVector by lazy { icon("Duplicate", "M16,1H4C2.9,1 2,1.9 2,3V17H4V3H16V1z M19,5H8C6.9,5 6,5.9 6,7V21C6,22.1 6.9,23 8,23H19C20.1,23 21,22.1 21,21V7C21,5.9 20.1,5 19,5z M19,21H8V7H19V21z") }
 

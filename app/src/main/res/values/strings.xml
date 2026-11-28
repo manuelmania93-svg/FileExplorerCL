@@ -88,6 +88,13 @@
     <string name="viewer_video_error">Video cannot be played. The container or codec may be unsupported on this device, or the file may be damaged.</string>
     <string name="viewer_video_loading">Loading video…</string>
     <string name="viewer_video_playing">Playing</string>
+    <string name="viewer_video_lock">Lock controls</string>
+    <string name="viewer_video_unlock">Unlock controls</string>
+    <string name="viewer_video_aspect">Zoom fill</string>
+    <string name="viewer_video_rotate">Rotate screen</string>
+    <string name="viewer_video_pip">Picture in picture</string>
+    <string name="viewer_video_previous">Previous video</string>
+    <string name="viewer_video_next">Next video</string>
     <string name="viewer_video_paused">Paused</string>
     <string name="viewer_archive_error">Cannot read or extract this archive. Encrypted ZIP/RAR and split RAR are not supported in this build. RAR dictionary limit: 64 MiB.</string>
     <string name="viewer_extract_policy">Extracts into a new folder beside the archive, or into a folder you choose. Existing files are never replaced. Limits: 10,000 entries, 10 GB total. Keep this screen open until complete.</string>

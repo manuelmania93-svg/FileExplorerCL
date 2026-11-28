@@ -20,7 +20,8 @@
         android:theme="@style/Theme.StockFileExplorer">
 
         <activity android:name=".ViewerActivity" android:exported="false"
-            android:configChanges="orientation|screenSize|keyboardHidden" />
+            android:supportsPictureInPicture="true"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden" />
 
         <!-- Receives files opened from other apps ("Open with"), e.g. a file tapped in a chat app. -->
         <activity

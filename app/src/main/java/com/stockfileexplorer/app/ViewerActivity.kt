@@ -24,7 +24,15 @@ class ViewerActivity : ComponentActivity() {
         val files = swipeSet(file, context)
         setContent { AppTheme { Surface(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }) { ViewerScreen(files, files.indexOf(file).coerceAtLeast(0), onBack = { finish() }) } } }
     }
+    override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: android.content.res.Configuration) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        pipMode.value = isInPictureInPictureMode
+    }
+
     companion object {
+        /** True while the viewer window is in picture-in-picture; the player hides its controls. */
+        val pipMode = kotlinx.coroutines.flow.MutableStateFlow(false)
+
         fun kind(file: File): String? = when (file.extension.lowercase()) {
             "zip", "rar" -> "archive"
             "pdf" -> "pdf"

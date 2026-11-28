@@ -206,8 +206,9 @@ class IndexAndHoldTest {
         assertFalse("ghost row hidden from page queries", page.items.any { it.file == gone })
         assertTrue("real row still shown", page.items.any { it.file.name == "ghost-stay.txt" })
         assertFalse("ghost row deleted from the database", FileIndex.page(null, 50).items.any { it.file == gone })
-        // Deleting an already-missing file is success, so ghost rows clean up via delete.
-        assertTrue("missing file counts as trashed", Trash.moveToTrash(gone))
+        // The trash contract is unchanged: a missing source still fails there; the
+        // screens treat it as already deleted (covered by their own delete paths).
+        assertFalse("missing source still fails in Trash", Trash.moveToTrash(gone))
         root.deleteRecursively()
         Unit
     }

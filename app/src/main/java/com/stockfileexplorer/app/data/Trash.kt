@@ -16,9 +16,7 @@ object Trash {
 
     /** Returns true only if the item is now inside the bin. Never falls back to deleting. */
     fun moveToTrash(file: File, base: File = Environment.getExternalStorageDirectory()): Boolean {
-        // Already gone is the goal state: deleting a stale index ghost succeeds, so the
-        // caller drops the row from the index instead of reporting a failure.
-        if (!file.exists()) return true
+        if (!file.exists()) return false
         val bin = root(base)
         // Never move the bin into itself or move something that already lives in it.
         if (file.absolutePath == bin.absolutePath || file.absolutePath.startsWith(bin.absolutePath + "/")) return false

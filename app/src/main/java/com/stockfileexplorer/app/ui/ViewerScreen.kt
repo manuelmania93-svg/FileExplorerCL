@@ -22,6 +22,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
@@ -578,7 +579,7 @@ private fun VideoViewer(
                 .border(if (surfaceFocused) 3.dp else 0.dp, if (surfaceFocused) Color.White else Color.Transparent)
                 .semantics { contentDescription = focusLabel }.focusable()
                 .pointerInput(locked) {
-                    androidx.compose.foundation.gestures.detectTapGestures {
+                    detectTapGestures {
                         if (!locked) controlsVisible = !controlsVisible
                     }
                 }) {

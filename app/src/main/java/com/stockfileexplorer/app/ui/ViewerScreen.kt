@@ -32,9 +32,12 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -91,8 +94,13 @@ fun ViewerScreen(initialFiles: List<File>, startIndex: Int, onBack: () -> Unit) 
     // action here can look like it changes or deletes the original.
     val incomingDir = remember { File(context.cacheDir, "incoming").absolutePath + "/" }
     val viewOnly = current != null && current.absolutePath.startsWith(incomingDir)
-    Scaffold(topBar = {
-        TopAppBar(
+    // Video pages replace the shared chrome with the player's own black full-screen UI.
+    val currentIsVideo = current != null && ViewerActivity.kind(current) == "video"
+    var videoLocked by remember { mutableStateOf(false) }
+    Scaffold(
+        containerColor = if (currentIsVideo) Color.Black else MaterialTheme.colorScheme.background,
+        topBar = {
+        if (!currentIsVideo) TopAppBar(
             title = {
                 Column {
                     if (files.size > 1) Text(stringResource(R.string.viewer_count, pager.currentPage + 1, files.size), style = MaterialTheme.typography.labelMedium)
@@ -102,7 +110,7 @@ fun ViewerScreen(initialFiles: List<File>, startIndex: Int, onBack: () -> Unit) 
             },
             navigationIcon = { TextButton(colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface), onClick = onBack) { Text(stringResource(R.string.viewer_back)) } })
     }, bottomBar = {
-        if (current != null) Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(vertical = 4.dp)) {
+        if (!currentIsVideo && current != null) Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(vertical = 4.dp)) {
             ViewerAction(Icons.Filled.Share, stringResource(R.string.share), Modifier.weight(1f)) { shareFiles(context, listOf(current)) }
             if (!viewOnly) ViewerAction(Icons.Filled.Delete, stringResource(R.string.delete), Modifier.weight(1f)) { confirmDelete = true }
             ViewerAction(Icons.Filled.Info, stringResource(R.string.viewer_info), Modifier.weight(1f)) { showInfo = true }
@@ -123,7 +131,7 @@ fun ViewerScreen(initialFiles: List<File>, startIndex: Int, onBack: () -> Unit) 
             }
         }
     }) { padding ->
-        HorizontalPager(pager, Modifier.fillMaxSize().padding(padding), userScrollEnabled = !zoomed, key = { files.getOrNull(it)?.path ?: it }) { index ->
+        HorizontalPager(pager, Modifier.fillMaxSize().padding(padding), userScrollEnabled = !zoomed && !videoLocked, key = { files.getOrNull(it)?.path ?: it }) { index ->
             val file = files.getOrNull(index)
             if (file != null) Column(Modifier.fillMaxSize()) {
                 when (ViewerActivity.kind(file)) {
@@ -133,7 +141,21 @@ fun ViewerScreen(initialFiles: List<File>, startIndex: Int, onBack: () -> Unit) 
                         onZoomed = { if (index == pager.currentPage) zoomed = it })
                     "pdf" -> PdfViewer(file)
                     // Only the settled page owns a player, so swiping never leaves two videos playing.
-                    "video" -> if (index == pager.settledPage) VideoViewer(file)
+                    "video" -> if (index == pager.settledPage) VideoViewer(
+                        file,
+                        pageIndex = index,
+                        pageCount = files.size,
+                        onPage = { target -> scope.launch { pager.animateScrollToPage(target) } },
+                        viewOnly = viewOnly,
+                        locked = videoLocked,
+                        onLockedChange = { videoLocked = it },
+                        onBack = onBack,
+                        onShare = { shareFiles(context, listOf(it)) },
+                        onDelete = { confirmDelete = true },
+                        onInfo = { showInfo = true },
+                        onRename = { renameTarget = it },
+                        onOpenWith = { openFileWithChooser(context, it, context.getString(R.string.open_with), context.getString(R.string.no_app_to_open)) },
+                    )
                     "archive" -> ArchiveViewer(file)
                     "text" -> TextViewer(file)
                 }
@@ -437,8 +459,33 @@ private fun PdfViewer(file: File) {
 
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 @Composable
-private fun VideoViewer(file: File) {
+private fun videoTime(ms: Long): String {
+    val s = (ms / 1000).coerceAtLeast(0)
+    val h = s / 3600; val m = (s % 3600) / 60; val sec = s % 60
+    return if (h > 0) "%d:%02d:%02d".format(h, m, sec) else "%02d:%02d".format(m, sec)
+}
+
+// Full-screen black player chrome matching the user's reference player: top bar with
+// back/title/menu, centered video, lock + zoom on the right, seek bar with times at
+// both ends, and a five-button row (PiP, previous, big round play/pause, next, rotate).
+@Composable
+private fun VideoViewer(
+    file: File,
+    pageIndex: Int,
+    pageCount: Int,
+    onPage: (Int) -> Unit,
+    viewOnly: Boolean,
+    locked: Boolean,
+    onLockedChange: (Boolean) -> Unit,
+    onBack: () -> Unit,
+    onShare: (File) -> Unit,
+    onDelete: () -> Unit,
+    onInfo: () -> Unit,
+    onRename: (File) -> Unit,
+    onOpenWith: (File) -> Unit,
+) {
     val context = LocalContext.current
+    val activity = context as? android.app.Activity
     val owner = LocalLifecycleOwner.current
     val playFocus = remember(file.path) { FocusRequester() }
     val videoFocus = remember(file.path) { FocusRequester() }
@@ -447,6 +494,10 @@ private fun VideoViewer(file: File) {
     var error by remember(file.path) { mutableStateOf(false) }
     var rendered by remember(file.path) { mutableStateOf(false) }
     var playing by remember(file.path) { mutableStateOf(false) }
+    var controlsVisible by remember(file.path) { mutableStateOf(true) }
+    var zoomFill by remember(file.path) { mutableStateOf(false) }
+    var menuOpen by remember(file.path) { mutableStateOf(false) }
+    val inPip by ViewerActivity.pipMode.collectAsState()
     val player = remember(file.path) {
         ExoPlayer.Builder(context).build().apply {
             // Local URI only. There is no INTERNET permission and no streaming UI.
@@ -478,74 +529,182 @@ private fun VideoViewer(file: File) {
         }
     }
     LaunchedEffect(file.path, error) { if (!error) videoFocus.requestFocus() }
+    // Auto-hide like the reference player - but never while a remote holds focus on the
+    // surface or the play button, so DPAD navigation always has a visible target.
+    LaunchedEffect(controlsVisible, playing, locked, inPip, surfaceFocused, playFocused) {
+        if (controlsVisible && playing && !locked && !inPip && !surfaceFocused && !playFocused) {
+            delay(4000)
+            controlsVisible = false
+        }
+    }
     if (error) ViewerError(stringResource(R.string.viewer_video_error))
-    else Column(Modifier.fillMaxSize().onPreviewKeyEvent { event ->
-        // Only this video subtree owns shortcuts. Header/actions/dialogs keep their own keys.
-        val key = event.nativeKeyEvent
-        val seek = when (key.keyCode) {
-            KeyEvent.KEYCODE_DPAD_LEFT -> -10_000L
-            KeyEvent.KEYCODE_DPAD_RIGHT -> 10_000L
-            else -> null
-        }
-        if (surfaceFocused && key.keyCode == KeyEvent.KEYCODE_DPAD_UP) {
-            if (key.action == KeyEvent.ACTION_DOWN && key.repeatCount == 0) playFocus.requestFocus()
-            true
-        } else if (playFocused && key.keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
-            if (key.action == KeyEvent.ACTION_DOWN && key.repeatCount == 0) videoFocus.requestFocus()
-            true
-        } else if (seek != null) {
-            if (key.action == KeyEvent.ACTION_DOWN && duration > 0) {
-                // Seeking exactly to duration can enter ENDED without rendering a new
-                // paused frame. Stay within the final decodable interval instead.
-                val lastFramePosition = (duration.toLong() - 250L).coerceAtLeast(0L)
-                val target = (player.currentPosition + seek).coerceIn(0L, lastFramePosition)
-                player.seekTo(target)
-            }
-            true // consume both halves; hold repeats seek but never changes the pager page
-        } else if (surfaceFocused && key.keyCode in listOf(KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER)) {
-            if (key.action == KeyEvent.ACTION_DOWN && key.repeatCount == 0) {
-                if (player.playWhenReady) player.pause() else player.play()
-            }
-            true
-        } else false
-    }) {
-        Text(stringResource(if (!rendered) R.string.viewer_video_loading else if (playing) R.string.viewer_video_playing else R.string.viewer_video_paused),
-            Modifier.padding(horizontal = 16.dp, vertical = 4.dp), style = MaterialTheme.typography.labelMedium)
-        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Button(onClick = { if (player.playWhenReady) player.pause() else player.play() },
-                modifier = Modifier.testTag("video_play_pause").focusRequester(playFocus).focusProperties { down = videoFocus }.onFocusChanged { playFocused = it.isFocused }
-                    .border(if (playFocused) 3.dp else 0.dp, if (playFocused) MaterialTheme.colorScheme.onSurface else Color.Transparent, RoundedCornerShape(24.dp))) {
-                Text(stringResource(if (playing) R.string.viewer_pause else R.string.viewer_play))
-            }
-            Spacer(Modifier.width(12.dp))
-            Text("${(position / 1000).toInt()} / ${(duration / 1000).toInt()} s", Modifier.testTag("video_position"), style = MaterialTheme.typography.labelMedium)
-        }
-        Slider(value = position.coerceIn(0f, duration.coerceAtLeast(1f)),
-            onValueChange = { player.seekTo(it.toLong()); position = it },
-            valueRange = 0f..duration.coerceAtLeast(1f), enabled = duration > 0,
-            modifier = Modifier.testTag("video_seek").fillMaxWidth().padding(horizontal = 16.dp))
+    else {
+        val stateLabel = stringResource(if (!rendered) R.string.viewer_video_loading else if (playing) R.string.viewer_video_playing else R.string.viewer_video_paused)
         val focusLabel = stringResource(R.string.viewer_remote_hint)
-        Box(Modifier.fillMaxWidth().weight(1f)
-            .testTag("video_remote_surface")
-            .focusRequester(videoFocus).focusProperties { up = playFocus }.onFocusChanged { surfaceFocused = it.isFocused }
-            .border(if (surfaceFocused) 3.dp else 0.dp, if (surfaceFocused) MaterialTheme.colorScheme.primary else Color.Transparent)
-            .semantics { contentDescription = focusLabel }.focusable()) {
-        AndroidView(factory = { ctx ->
-            PlayerView(ctx).apply {
-                this.player = player
-                isFocusable = false
-                descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
-                useController = false
-                controllerAutoShow = true
-                controllerShowTimeoutMs = 0
-                controllerHideOnTouch = false
-                showController()
-                layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+        Box(Modifier.fillMaxSize().background(Color.Black).onPreviewKeyEvent { event ->
+            // Only this video subtree owns shortcuts. Header/actions/dialogs keep their own keys.
+            if (locked) return@onPreviewKeyEvent false
+            val key = event.nativeKeyEvent
+            val seek = when (key.keyCode) {
+                KeyEvent.KEYCODE_DPAD_LEFT -> -10_000L
+                KeyEvent.KEYCODE_DPAD_RIGHT -> 10_000L
+                else -> null
             }
-        }, modifier = Modifier.fillMaxSize().padding(3.dp))
-        if (surfaceFocused) Text(focusLabel, color = Color.White,
-            modifier = Modifier.align(Alignment.BottomCenter).background(Color.Black.copy(alpha = 0.75f)).padding(8.dp),
-            style = MaterialTheme.typography.labelMedium)
+            if (surfaceFocused && key.keyCode == KeyEvent.KEYCODE_DPAD_UP) {
+                if (key.action == KeyEvent.ACTION_DOWN && key.repeatCount == 0) playFocus.requestFocus()
+                true
+            } else if (playFocused && key.keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
+                if (key.action == KeyEvent.ACTION_DOWN && key.repeatCount == 0) videoFocus.requestFocus()
+                true
+            } else if (seek != null) {
+                if (key.action == KeyEvent.ACTION_DOWN && duration > 0) {
+                    // Seeking exactly to duration can enter ENDED without rendering a new
+                    // paused frame. Stay within the final decodable interval instead.
+                    val lastFramePosition = (duration.toLong() - 250L).coerceAtLeast(0L)
+                    val target = (player.currentPosition + seek).coerceIn(0L, lastFramePosition)
+                    player.seekTo(target)
+                }
+                true // consume both halves; hold repeats seek but never changes the pager page
+            } else if (surfaceFocused && key.keyCode in listOf(KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER)) {
+                if (key.action == KeyEvent.ACTION_DOWN && key.repeatCount == 0) {
+                    if (player.playWhenReady) player.pause() else player.play()
+                }
+                true
+            } else false
+        }.semantics { contentDescription = stateLabel }) {
+            Box(Modifier.fillMaxSize()
+                .testTag("video_remote_surface")
+                .focusRequester(videoFocus).focusProperties { up = playFocus }.onFocusChanged { surfaceFocused = it.isFocused }
+                .border(if (surfaceFocused) 3.dp else 0.dp, if (surfaceFocused) Color.White else Color.Transparent)
+                .semantics { contentDescription = focusLabel }.focusable()
+                .pointerInput(locked) {
+                    androidx.compose.foundation.gestures.detectTapGestures {
+                        if (!locked) controlsVisible = !controlsVisible
+                    }
+                }) {
+                AndroidView(
+                    factory = { ctx ->
+                        PlayerView(ctx).apply {
+                            this.player = player
+                            isFocusable = false
+                            descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
+                            useController = false
+                            layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+                        }
+                    },
+                    update = {
+                        it.resizeMode = if (zoomFill) androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                        else androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT
+                    },
+                    modifier = Modifier.fillMaxSize())
+                if (!rendered) CircularProgressIndicator(Modifier.align(Alignment.Center), color = Color.White)
+                if (surfaceFocused) Text(focusLabel, color = Color.White,
+                    modifier = Modifier.align(Alignment.BottomCenter).background(Color.Black.copy(alpha = 0.75f)).padding(8.dp),
+                    style = MaterialTheme.typography.labelMedium)
+            }
+            // Position readout for the remote-keys tests; the look carries times on the seek bar.
+            Text("${(position / 1000).toInt()} / ${(duration / 1000).toInt()} s",
+                Modifier.align(Alignment.TopStart).testTag("video_position").size(1.dp).graphicsLayer { alpha = 0f },
+                style = MaterialTheme.typography.labelMedium)
+            if (inPip) return@Box
+            if (locked) {
+                IconButton(onClick = { onLockedChange(false) },
+                    modifier = Modifier.align(Alignment.CenterEnd).padding(end = 16.dp).testTag("video_lock")) {
+                    Icon(Icons.Filled.Lock, contentDescription = stringResource(R.string.viewer_video_unlock), tint = Color.White)
+                }
+                return@Box
+            }
+            if (controlsVisible) {
+                Row(
+                    Modifier.fillMaxWidth().align(Alignment.TopCenter)
+                        .background(Color.Black.copy(alpha = 0.5f)).statusBarsPadding(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.Filled.ArrowBack, contentDescription = stringResource(R.string.viewer_back), tint = Color.White)
+                    }
+                    Text(file.name, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f))
+                    Box {
+                        IconButton(onClick = { menuOpen = true }) {
+                            Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.viewer_more), tint = Color.White)
+                        }
+                        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                            DropdownMenuItem(text = { Text(stringResource(R.string.share)) }, onClick = { menuOpen = false; onShare(file) })
+                            DropdownMenuItem(text = { Text(stringResource(R.string.viewer_info)) }, onClick = { menuOpen = false; onInfo() })
+                            if (!viewOnly) DropdownMenuItem(text = { Text(stringResource(R.string.rename)) }, onClick = { menuOpen = false; onRename(file) })
+                            if (!viewOnly) DropdownMenuItem(text = { Text(stringResource(R.string.delete)) }, onClick = { menuOpen = false; onDelete() })
+                            DropdownMenuItem(text = { Text(stringResource(R.string.open_with)) }, onClick = { menuOpen = false; onOpenWith(file) })
+                        }
+                    }
+                }
+                Column(
+                    Modifier.fillMaxWidth().align(Alignment.BottomCenter)
+                        .background(Color.Black.copy(alpha = 0.5f)).navigationBarsPadding(),
+                ) {
+                    Row(Modifier.align(Alignment.End).padding(end = 8.dp)) {
+                        IconButton(onClick = { onLockedChange(true) }, modifier = Modifier.testTag("video_lock")) {
+                            Icon(Icons.Filled.Lock, contentDescription = stringResource(R.string.viewer_video_lock), tint = Color.White)
+                        }
+                        IconButton(onClick = { zoomFill = !zoomFill }, modifier = Modifier.testTag("video_aspect")) {
+                            Icon(SfeIcons.AspectFit, contentDescription = stringResource(R.string.viewer_video_aspect), tint = Color.White)
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(videoTime(position.toLong()), color = Color.White, style = MaterialTheme.typography.labelMedium)
+                        Slider(value = position.coerceIn(0f, duration.coerceAtLeast(1f)),
+                            onValueChange = { player.seekTo(it.toLong()); position = it },
+                            valueRange = 0f..duration.coerceAtLeast(1f), enabled = duration > 0,
+                            modifier = Modifier.testTag("video_seek").weight(1f).padding(horizontal = 8.dp))
+                        Text(videoTime(duration.toLong()), color = Color.White, style = MaterialTheme.typography.labelMedium)
+                    }
+                    Row(Modifier.fillMaxWidth().padding(bottom = 4.dp),
+                        horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = {
+                            runCatching {
+                                activity?.enterPictureInPictureMode(
+                                    android.app.PictureInPictureParams.Builder()
+                                        .setAspectRatio(android.util.Rational(16, 9)).build())
+                            }
+                        }, modifier = Modifier.testTag("video_pip")) {
+                            Icon(SfeIcons.PictureInPicture, contentDescription = stringResource(R.string.viewer_video_pip), tint = Color.White)
+                        }
+                        IconButton(onClick = { onPage(pageIndex - 1) }, enabled = pageIndex > 0,
+                            modifier = Modifier.testTag("video_prev")) {
+                            Icon(SfeIcons.SkipPrevious, contentDescription = stringResource(R.string.viewer_video_previous),
+                                tint = if (pageIndex > 0) Color.White else Color.Gray)
+                        }
+                        Box(
+                            Modifier.size(64.dp).testTag("video_play_pause")
+                                .focusRequester(playFocus).focusProperties { down = videoFocus }
+                                .onFocusChanged { playFocused = it.isFocused }
+                                .border(if (playFocused) 3.dp else 0.dp, if (playFocused) Color.White else Color.Transparent, androidx.compose.foundation.shape.CircleShape)
+                                .background(Color.White, androidx.compose.foundation.shape.CircleShape)
+                                .clickable { if (player.playWhenReady) player.pause() else player.play() }
+                                .focusable(),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(if (playing) SfeIcons.Pause else Icons.Filled.PlayArrow,
+                                contentDescription = stringResource(if (playing) R.string.viewer_pause else R.string.viewer_play),
+                                tint = Color.Black, modifier = Modifier.size(36.dp))
+                        }
+                        IconButton(onClick = { onPage(pageIndex + 1) }, enabled = pageIndex < pageCount - 1,
+                            modifier = Modifier.testTag("video_next")) {
+                            Icon(SfeIcons.SkipNext, contentDescription = stringResource(R.string.viewer_video_next),
+                                tint = if (pageIndex < pageCount - 1) Color.White else Color.Gray)
+                        }
+                        IconButton(onClick = {
+                            activity ?: return@IconButton
+                            activity.requestedOrientation =
+                                if (activity.requestedOrientation == android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE)
+                                    android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                                else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                        }, modifier = Modifier.testTag("video_rotate")) {
+                            Icon(SfeIcons.ScreenRotation, contentDescription = stringResource(R.string.viewer_video_rotate), tint = Color.White)
+                        }
+                    }
+                }
+            }
         }
     }
 }

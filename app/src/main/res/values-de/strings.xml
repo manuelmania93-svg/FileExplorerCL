@@ -88,6 +88,13 @@
     <string name="viewer_video_error">Video kann nicht abgespielt werden. Container oder Codec wird auf diesem Gerät möglicherweise nicht unterstützt, oder die Datei ist beschädigt.</string>
     <string name="viewer_video_loading">Video wird geladen…</string>
     <string name="viewer_video_playing">Wiedergabe läuft</string>
+    <string name="viewer_video_lock">Steuerung sperren</string>
+    <string name="viewer_video_unlock">Steuerung entsperren</string>
+    <string name="viewer_video_aspect">Zoom-Vollbild</string>
+    <string name="viewer_video_rotate">Bildschirm drehen</string>
+    <string name="viewer_video_pip">Bild-in-Bild</string>
+    <string name="viewer_video_previous">Vorheriges Video</string>
+    <string name="viewer_video_next">Nächstes Video</string>
     <string name="viewer_video_paused">Pausiert</string>
     <string name="viewer_archive_error">Archiv kann nicht gelesen oder entpackt werden. Verschlüsselte ZIP/RAR und mehrteilige RAR werden in dieser Version nicht unterstützt. RAR-Wörterbuchlimit: 64 MiB.</string>
     <string name="viewer_extract_policy">Entpackt in einen neuen Ordner neben dem Archiv oder in einen gewählten Ordner. Vorhandene Dateien werden nie ersetzt. Limits: 10.000 Einträge, 10 GB gesamt. Diese Ansicht bis zum Abschluss offen lassen.</string>

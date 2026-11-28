@@ -37,6 +37,12 @@ class BuiltInViewersTest {
             inst.context.assets.open("viewers/$name").use { input -> File(root, name).outputStream().use { input.copyTo(it) } }
         }
     }
+    // The player chrome is icon-only; state and actions live in content descriptions.
+    private fun waitDesc(desc: String) {
+        if (device.wait(Until.hasObject(By.desc(desc)), 15000)) return
+        runCatching { screenshot("failure-desc-" + desc.filter { it.isLetterOrDigit() }) }
+        throw AssertionError("Expected desc '$desc'")
+    }
     private fun waitText(text: String) {
         if (device.wait(Until.hasObject(By.textContains(text)), 15000)) return
         // Evidence only: keep what was on screen when the expected text never appeared.
@@ -127,12 +133,14 @@ class BuiltInViewersTest {
         open("sample-reader.pdf");waitText("1 / 2");assertTrue(device.wait(Until.hasObject(By.desc("PDF page 1")),15000));screenshot("pdf-page1")
         device.findObject(By.text("Next")).click();waitText("2 / 2");assertTrue(device.wait(Until.hasObject(By.desc("PDF page 2")),15000));screenshot("pdf-page2");device.findObject(By.desc("PDF page 2")).pinchOpen(0.5f);screenshot("pdf-page2-zoomed")
         device.pressBack()
-        open("sample-video.mp4");waitText("Playing");Thread.sleep(800);screenshot("video-playing")
-        waitText("Pause");device.findObject(By.text("Pause")).click();waitText("Paused");screenshot("video-paused")
+        open("sample-video.mp4");waitDesc("Playing");Thread.sleep(800);screenshot("video-playing")
+        waitDesc("Pause");device.findObject(By.desc("Pause")).click();waitDesc("Paused");screenshot("video-paused")
         // Seek through the visible Compose slider, not a player test hook.
-        val width = device.displayWidth
-        device.click(width * 3 / 4, 170 * device.displayHeight / 640)
-        waitText("Play");device.findObject(By.text("Play")).click();waitText("Playing");screenshot("video-resumed")
+        val seek = device.wait(Until.findObject(By.res("video_seek")), 10000)
+            ?: throw AssertionError("video seek bar missing")
+        val seekBounds = seek.visibleBounds
+        device.click(seekBounds.left + seekBounds.width() * 3 / 4, seekBounds.centerY())
+        waitDesc("Play");device.findObject(By.desc("Play")).click();waitDesc("Playing");screenshot("video-resumed")
         device.pressBack()
         mainAndDownload()
         for (name in listOf("sample-bundle.zip", "sample-rar4.rar", "sample-rar5.rar")) {

@@ -99,10 +99,27 @@ fun ViewerScreen(initialFiles: List<File>, startIndex: Int, onBack: () -> Unit) 
     // Video pages replace the shared chrome with the player's own black full-screen UI.
     val currentIsVideo = current != null && ViewerActivity.kind(current) == "video"
     var videoLocked by remember { mutableStateOf(false) }
+    // One tap on a picture hides every bar (app chrome and system bars) so only the
+    // picture shows; another tap brings them back.
+    var chromeVisible by remember { mutableStateOf(true) }
+    val viewerActivity = context as? android.app.Activity
+    LaunchedEffect(chromeVisible, currentIsVideo) {
+        val window = viewerActivity?.window ?: return@LaunchedEffect
+        val controller = androidx.core.view.WindowCompat.getInsetsController(window, window.decorView)
+        if (!chromeVisible && !currentIsVideo) {
+            controller.systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            controller.hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+        } else controller.show(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+    }
+    DisposableEffect(Unit) {
+        onDispose {
+            viewerActivity?.window?.let { androidx.core.view.WindowCompat.getInsetsController(it, it.decorView).show(androidx.core.view.WindowInsetsCompat.Type.systemBars()) }
+        }
+    }
     Scaffold(
         containerColor = if (currentIsVideo) Color.Black else MaterialTheme.colorScheme.background,
         topBar = {
-        if (!currentIsVideo) TopAppBar(
+        if (!currentIsVideo && chromeVisible) TopAppBar(
             title = {
                 Column {
                     if (files.size > 1) Text(stringResource(R.string.viewer_count, pager.currentPage + 1, files.size), style = MaterialTheme.typography.labelMedium)
@@ -112,7 +129,7 @@ fun ViewerScreen(initialFiles: List<File>, startIndex: Int, onBack: () -> Unit) 
             },
             navigationIcon = { TextButton(colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface), onClick = onBack) { Text(stringResource(R.string.viewer_back)) } })
     }, bottomBar = {
-        if (!currentIsVideo && current != null) Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(vertical = 4.dp)) {
+        if (!currentIsVideo && chromeVisible && current != null) Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(vertical = 4.dp)) {
             ViewerAction(Icons.Filled.Share, stringResource(R.string.share), Modifier.weight(1f)) { shareFiles(context, listOf(current)) }
             if (!viewOnly) ViewerAction(Icons.Filled.Delete, stringResource(R.string.delete), Modifier.weight(1f)) { confirmDelete = true }
             ViewerAction(Icons.Filled.Info, stringResource(R.string.viewer_info), Modifier.weight(1f)) { showInfo = true }
@@ -140,6 +157,8 @@ fun ViewerScreen(initialFiles: List<File>, startIndex: Int, onBack: () -> Unit) 
                     "image" -> PictureViewer(file,
                         cropActive = cropActive && index == pager.currentPage,
                         onCropActiveChange = { cropActive = it },
+                        chromeVisible = chromeVisible,
+                        onToggleChrome = { chromeVisible = !chromeVisible },
                         onZoomed = { if (index == pager.currentPage) zoomed = it })
                     "pdf" -> PdfViewer(file)
                     // Only the settled page owns a player, so swiping never leaves two videos playing.
@@ -234,12 +253,13 @@ private fun ViewerError(detail: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun ZoomImage(bitmap: Bitmap, description: String, rotation: Float = 0f, modifier: Modifier, onZoomed: (Boolean) -> Unit = {}) {
+private fun ZoomImage(bitmap: Bitmap, description: String, rotation: Float = 0f, modifier: Modifier, onZoomed: (Boolean) -> Unit = {}, onTap: () -> Unit = {}) {
     var zoom by remember(bitmap) { mutableFloatStateOf(1f) }
     var x by remember(bitmap) { mutableFloatStateOf(0f) }
     var y by remember(bitmap) { mutableFloatStateOf(0f) }
     Box(modifier.clipToBounds().background(Color(0xFFF3F1EA)), contentAlignment = Alignment.Center) {
         Image(bitmap.asImageBitmap(), description, modifier = Modifier.fillMaxSize()
+            .pointerInput(Unit) { detectTapGestures { onTap() } }
             .pointerInput(bitmap) {
                 // One finger on an unzoomed picture is left alone so the pager can swipe; pinch or a zoomed pan is ours.
                 awaitEachGesture {
@@ -263,7 +283,7 @@ private fun ZoomImage(bitmap: Bitmap, description: String, rotation: Float = 0f,
 }
 
 @Composable
-private fun PictureViewer(file: File, cropActive: Boolean = false, onCropActiveChange: (Boolean) -> Unit = {}, onZoomed: (Boolean) -> Unit = {}) {
+private fun PictureViewer(file: File, cropActive: Boolean = false, onCropActiveChange: (Boolean) -> Unit = {}, chromeVisible: Boolean = true, onToggleChrome: () -> Unit = {}, onZoomed: (Boolean) -> Unit = {}) {
     var bitmap by remember(file.path) { mutableStateOf<Bitmap?>(null) }
     var error by remember(file.path) { mutableStateOf<String?>(null) }
     var rotation by remember { mutableFloatStateOf(0f) }
@@ -281,7 +301,7 @@ private fun PictureViewer(file: File, cropActive: Boolean = false, onCropActiveC
             }
         } catch (e: Exception) { error = decodeError }
     }
-    if (!cropActive) Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
+    if (!cropActive && chromeVisible) Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
         TextButton(colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface), onClick = { rotation = (rotation + 90) % 360 }) { Text(stringResource(R.string.viewer_rotate)) }
     }
     if (error != null) ViewerError(error!!) else if (bitmap == null) CircularProgressIndicator(Modifier.padding(24.dp))
@@ -299,7 +319,7 @@ private fun PictureViewer(file: File, cropActive: Boolean = false, onCropActiveC
                 }
             }
         })
-    else ZoomImage(bitmap!!, stringResource(R.string.viewer_picture), rotation, Modifier.fillMaxSize(), onZoomed)
+    else ZoomImage(bitmap!!, stringResource(R.string.viewer_picture), rotation, Modifier.fillMaxSize(), onZoomed, onToggleChrome)
 }
 
 /** Crops the source picture at full resolution (rotation applied) and writes a NEW file

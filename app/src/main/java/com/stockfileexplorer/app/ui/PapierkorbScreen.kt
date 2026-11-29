@@ -40,7 +40,20 @@ fun PapierkorbScreen(onBack: () -> Unit) {
 
     Column(Modifier.fillMaxSize()) {
         TopAppBar(
-            title = { Text(stringResource(R.string.papierkorb)) },
+            title = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.papierkorb))
+                    if (loaded && entries.isNotEmpty()) {
+                        // The headline number right next to the title, CX-style:
+                        // how much the bin holds = how much emptying frees.
+                        Spacer(Modifier.width(10.dp))
+                        Text(FileLogic.formatSize(entries.sumOf { it.sizeBytes }),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.testTag("papierkorb_total"))
+                    }
+                }
+            },
             navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, null) } },
             actions = {
                 if (entries.isNotEmpty()) {
@@ -52,13 +65,6 @@ fun PapierkorbScreen(onBack: () -> Unit) {
         )
         Text(stringResource(R.string.papierkorb_note), style = MaterialTheme.typography.bodySmall,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
-        if (loaded && entries.isNotEmpty()) {
-            // How much the trash holds: the headline number for "how much do I free".
-            Text(stringResource(R.string.papierkorb_total,
-                FileLogic.formatSize(entries.sumOf { it.sizeBytes })),
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(horizontal = 16.dp).testTag("papierkorb_total"))
-        }
         if (loaded && entries.isEmpty()) {
             Text(stringResource(R.string.papierkorb_empty), Modifier.padding(16.dp))
         } else LazyColumn(Modifier.fillMaxSize()) {
@@ -69,9 +75,12 @@ fun PapierkorbScreen(onBack: () -> Unit) {
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text(e.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(FileLogic.formatSize(e.sizeBytes) + " • " + FileLogic.formatDate(e.deletedAt), style = MaterialTheme.typography.bodySmall)
-                        Text(e.originalPath, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(FileLogic.formatDate(e.deletedAt) + " • " + e.originalPath,
+                            style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
+                    Spacer(Modifier.width(12.dp))
+                    Text(FileLogic.formatSize(e.sizeBytes),
+                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
                 }
                 HorizontalDivider()
             }

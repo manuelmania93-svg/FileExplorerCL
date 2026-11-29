@@ -8,6 +8,7 @@ import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 import com.stockfileexplorer.app.data.Trash
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
@@ -87,8 +88,11 @@ class TrashAndAppsTest {
         start { putExtra("papierkorb", true) }
         waitText(label("Papierkorb", "Papierkorb"))
         waitText("sfe-trash-fixture.txt")
-        // The screen shows how much the trash holds, and the empty confirmation names it.
-        waitText(label("Total: 13 B", "Insgesamt: 13 B"))
+        // The title bar carries the bin's total size in accent, tagged for the test,
+        // and the empty confirmation names it.
+        val totalTag = device.wait(Until.findObject(By.res("papierkorb_total")), 15000)
+            ?: throw AssertionError("Papierkorb total missing from the title bar")
+        assertEquals("13 B", totalTag.text)
         screenshot("1-trash-with-fixture")
 
         device.findObject(By.text(label("Empty Papierkorb", "Papierkorb leeren"))).click()

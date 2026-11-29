@@ -1,5 +1,6 @@
 package com.stockfileexplorer.app.ui
 
+import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.ImageDecoder
 import android.graphics.pdf.PdfRenderer
@@ -150,6 +151,7 @@ fun ViewerScreen(initialFiles: List<File>, startIndex: Int, onBack: () -> Unit) 
                         viewOnly = viewOnly,
                         locked = videoLocked,
                         onLockedChange = { videoLocked = it },
+                        onZoomed = { if (index == pager.settledPage) zoomed = it },
                         onBack = onBack,
                         onShare = { shareFiles(context, listOf(it)) },
                         onDelete = { confirmDelete = true },
@@ -480,6 +482,7 @@ private fun VideoViewer(
     viewOnly: Boolean,
     locked: Boolean,
     onLockedChange: (Boolean) -> Unit,
+    onZoomed: (Boolean) -> Unit = {},
     onBack: () -> Unit,
     onShare: (File) -> Unit,
     onDelete: () -> Unit,
@@ -499,7 +502,14 @@ private fun VideoViewer(
     var playing by remember(file.path) { mutableStateOf(false) }
     var controlsVisible by remember(file.path) { mutableStateOf(true) }
     var zoomFill by remember(file.path) { mutableStateOf(false) }
+    var videoZoom by remember(file.path) { mutableFloatStateOf(1f) }
+    var videoPanX by remember(file.path) { mutableFloatStateOf(0f) }
+    var videoPanY by remember(file.path) { mutableFloatStateOf(0f) }
     var menuOpen by remember(file.path) { mutableStateOf(false) }
+    // Focus visuals and the focus-held auto-hide exemption exist for TV remotes; on a
+    // phone the surface still takes focus for key handling, but nothing shows it.
+    val isTv = remember { (context.getSystemService(Context.UI_MODE_SERVICE) as android.app.UiModeManager).currentModeType == android.content.res.Configuration.UI_MODE_TYPE_TELEVISION }
+    LaunchedEffect(videoZoom) { onZoomed(videoZoom > 1f) }
     val inPip by ViewerActivity.pipMode.collectAsState()
     val player = remember(file.path) {
         ExoPlayer.Builder(context).build().apply {
@@ -535,7 +545,7 @@ private fun VideoViewer(
     // Auto-hide like the reference player - but never while a remote holds focus on the
     // surface or the play button, so DPAD navigation always has a visible target.
     LaunchedEffect(controlsVisible, playing, locked, inPip, surfaceFocused, playFocused) {
-        if (controlsVisible && playing && !locked && !inPip && !surfaceFocused && !playFocused) {
+        if (controlsVisible && playing && !locked && !inPip && (!isTv || (!surfaceFocused && !playFocused))) {
             delay(4000)
             controlsVisible = false
         }
@@ -578,11 +588,31 @@ private fun VideoViewer(
             Box(Modifier.fillMaxSize()
                 .testTag("video_remote_surface")
                 .focusRequester(videoFocus).focusProperties { up = playFocus }.onFocusChanged { surfaceFocused = it.isFocused }
-                .border(if (surfaceFocused) 3.dp else 0.dp, if (surfaceFocused) Color.White else Color.Transparent)
+                .border(if (surfaceFocused && isTv) 3.dp else 0.dp, if (surfaceFocused && isTv) Color.White else Color.Transparent)
                 .semantics { contentDescription = focusLabel }.focusable()
                 .pointerInput(locked) {
                     detectTapGestures {
                         if (!locked) controlsVisible = !controlsVisible
+                    }
+                }
+                .pointerInput(locked) {
+                    if (locked) return@pointerInput
+                    // Two fingers pinch-zoom the video; one finger stays with the pager
+                    // until zoomed, then pans. Same rule as the picture viewer.
+                    awaitEachGesture {
+                        awaitFirstDown(requireUnconsumed = false)
+                        do {
+                            val event = awaitPointerEvent()
+                            val fingers = event.changes.count { it.pressed }
+                            if (fingers >= 2 || videoZoom > 1f) {
+                                val scale = event.calculateZoom()
+                                val pan = event.calculatePan()
+                                videoZoom = (videoZoom * scale).coerceIn(1f, 6f)
+                                videoPanX = if (videoZoom == 1f) 0f else (videoPanX + pan.x).coerceIn(-size.width * (videoZoom - 1), size.width * (videoZoom - 1))
+                                videoPanY = if (videoZoom == 1f) 0f else (videoPanY + pan.y).coerceIn(-size.height * (videoZoom - 1), size.height * (videoZoom - 1))
+                                event.changes.forEach { if (it.positionChanged()) it.consume() }
+                            }
+                        } while (event.changes.any { it.pressed })
                     }
                 }) {
                 AndroidView(
@@ -599,15 +629,21 @@ private fun VideoViewer(
                         it.resizeMode = if (zoomFill) androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM
                         else androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT
                     },
-                    modifier = Modifier.fillMaxSize())
+                    modifier = Modifier.fillMaxSize().graphicsLayer {
+                        scaleX = videoZoom; scaleY = videoZoom
+                        translationX = videoPanX; translationY = videoPanY
+                    })
                 if (!rendered) CircularProgressIndicator(Modifier.align(Alignment.Center), color = Color.White)
-                if (surfaceFocused) Text(focusLabel, color = Color.White,
-                    modifier = Modifier.align(Alignment.BottomCenter).background(Color.Black.copy(alpha = 0.75f)).padding(8.dp),
-                    style = MaterialTheme.typography.labelMedium)
+                // No on-screen remote hint strip: phone users never need it and the
+                // user asked for it to be gone everywhere. The label still describes
+                // the surface to accessibility services.
             }
             // Position readout for the remote-keys tests; the look carries times on the seek bar.
             Text("${(position / 1000).toInt()} / ${(duration / 1000).toInt()} s",
                 Modifier.align(Alignment.TopStart).testTag("video_position").size(1.dp).graphicsLayer { alpha = 0f },
+            )
+            Text(String.format(java.util.Locale.US, "%.2f", videoZoom),
+                Modifier.align(Alignment.TopEnd).testTag("video_scale").size(1.dp).graphicsLayer { alpha = 0f },
                 style = MaterialTheme.typography.labelMedium)
             if (inPip) return@Box
             if (locked) {

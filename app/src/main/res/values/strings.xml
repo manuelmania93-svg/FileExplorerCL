@@ -247,7 +247,6 @@
     <string name="papierkorb_empty_action">Empty Papierkorb</string>
     <string name="papierkorb_empty_confirm_title">Empty the Papierkorb?</string>
     <string name="papierkorb_empty_confirm_body">All items in the Papierkorb are permanently deleted. This frees %1$s and cannot be undone.</string>
-    <string name="papierkorb_total">Total: %1$s</string>
     <string name="papierkorb_emptied">Papierkorb emptied</string>
     <string name="downloads">Downloads</string>
     <string name="cat_apk">APK</string>

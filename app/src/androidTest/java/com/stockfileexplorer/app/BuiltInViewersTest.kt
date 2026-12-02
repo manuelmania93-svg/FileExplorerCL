@@ -253,7 +253,7 @@ class BuiltInViewersTest {
         val input = device.wait(Until.findObject(By.clazz("android.widget.EditText")), 5000)
         assertEquals("rename-me.mp4", input.text)
         screenshot("rename-whole-name")
-        // The small C button under the field copies the current filename to the clipboard.
+        // The small C button under the field copies the current filename without its extension.
         val copyBtn = device.wait(Until.findObject(By.res("dialog_copy_name")), 5000)
         assertNotNull("C copy button in rename dialog", copyBtn)
         copyBtn.click()
@@ -261,11 +261,11 @@ class BuiltInViewersTest {
             .getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
         var copied: String? = null
         val copyDeadline = android.os.SystemClock.uptimeMillis() + 5000
-        while (android.os.SystemClock.uptimeMillis() < copyDeadline && copied != "rename-me.mp4") {
+        while (android.os.SystemClock.uptimeMillis() < copyDeadline && copied != "rename-me") {
             copied = clipboard.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString()
-            if (copied != "rename-me.mp4") Thread.sleep(100)
+            if (copied != "rename-me") Thread.sleep(100)
         }
-        assertEquals("C button copies the current filename", "rename-me.mp4", copied)
+        assertEquals("C button copies the filename without extension", "rename-me", copied)
         input.text = "renamed.txt"
         val button = device.wait(Until.findObject(By.res("dialog_confirm")), 5000)
         assertNotNull("rename dialog confirm button", button)

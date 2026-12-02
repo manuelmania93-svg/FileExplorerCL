@@ -739,6 +739,7 @@ fun BrowserScreen(
             validate = { com.stockfileexplorer.app.data.Rename.validName(it) },
             confirmLabel = stringResource(android.R.string.ok),
             copyable = true,
+            isFolder = target.isDirectory,
             onConfirm = { newName ->
                 renameTarget = null
                 selection = emptySet()

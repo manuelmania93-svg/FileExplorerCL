@@ -31,6 +31,13 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import com.stockfileexplorer.app.R
 
+/** The "C" button copies the name without its last extension. Folders and names without a real extension stay whole. */
+internal fun nameForCopy(name: String, isFolder: Boolean): String {
+    if (isFolder) return name
+    val dot = name.lastIndexOf('.')
+    return if (dot > 0) name.substring(0, dot) else name
+}
+
 @Composable
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 fun TextInputDialog(
@@ -41,6 +48,7 @@ fun TextInputDialog(
     onDismiss: () -> Unit,
     helperText: String? = null,
     copyable: Boolean = false,
+    isFolder: Boolean = false,
     validate: (String) -> Boolean = { it.isNotBlank() }
 ) {
     // Cursor starts at the end of the current name, like the reference player:
@@ -76,7 +84,7 @@ fun TextInputDialog(
                     val copyDesc = stringResource(R.string.copy_filename)
                     TextButton(
                         onClick = {
-                            clipboard.setText(AnnotatedString(value.text))
+                            clipboard.setText(AnnotatedString(nameForCopy(value.text, isFolder)))
                             Toast.makeText(context, R.string.filename_copied, Toast.LENGTH_SHORT).show()
                         },
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 2.dp),

@@ -37,6 +37,7 @@ fun SelectionQuickActionsPopup(
     renameEnabled: Boolean,
     onShare: () -> Unit,
     onRename: () -> Unit,
+    onDelete: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Surface(
@@ -75,6 +76,17 @@ fun SelectionQuickActionsPopup(
                     Text(stringResource(R.string.share))
                 }
             }
+            TextButton(
+                onClick = onDelete,
+                colors = actionColors,
+                modifier = Modifier.testTag("quick_delete"),
+            ) {
+                Row {
+                    Icon(SfeIcons.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.delete))
+                }
+            }
         }
     }
 }
@@ -89,6 +101,7 @@ fun SelectionActionsDialog(
     renameEnabled: Boolean,
     onShare: () -> Unit,
     onRename: () -> Unit,
+    onDelete: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     androidx.compose.material3.AlertDialog(
@@ -123,6 +136,17 @@ fun SelectionActionsDialog(
                         Icon(SfeIcons.Share, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
                         Text(stringResource(R.string.share))
+                    }
+                }
+                TextButton(
+                    onClick = { onDismiss(); onDelete() },
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
+                    modifier = Modifier.testTag("classic_delete"),
+                ) {
+                    Row {
+                        Icon(SfeIcons.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(R.string.delete))
                     }
                 }
             }

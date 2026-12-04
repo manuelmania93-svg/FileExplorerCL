@@ -1,7 +1,12 @@
 package com.stockfileexplorer.app.ui
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Icon
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -53,14 +58,22 @@ fun SelectionQuickActionsPopup(
                 colors = actionColors,
                 modifier = Modifier.testTag("quick_rename"),
             ) {
-                Text(stringResource(R.string.rename))
+                Row {
+                    Icon(SfeIcons.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.rename))
+                }
             }
             TextButton(
                 onClick = onShare,
                 colors = actionColors,
                 modifier = Modifier.testTag("quick_share"),
             ) {
-                Text(stringResource(R.string.share))
+                Row {
+                    Icon(SfeIcons.Share, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.share))
+                }
             }
         }
     }
@@ -94,12 +107,24 @@ fun SelectionActionsDialog(
                     enabled = renameEnabled,
                     colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
                     modifier = Modifier.testTag("classic_rename"),
-                ) { Text(stringResource(R.string.rename)) }
+                ) {
+                    Row {
+                        Icon(SfeIcons.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(R.string.rename))
+                    }
+                }
                 TextButton(
                     onClick = { onDismiss(); onShare() },
                     colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
                     modifier = Modifier.testTag("classic_share"),
-                ) { Text(stringResource(R.string.share)) }
+                ) {
+                    Row {
+                        Icon(SfeIcons.Share, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(R.string.share))
+                    }
+                }
             }
         },
     )

@@ -35,12 +35,15 @@ import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
-fun IndexedFilesScreen(category: FileCategory?, title: String, onBack: () -> Unit, searchMode: Boolean = false, selectionMode: Boolean = false, largestFirst: Boolean = false) {
+fun IndexedFilesScreen(category: FileCategory?, title: String, onBack: () -> Unit, searchMode: Boolean = false, selectionMode: Boolean = false, largestFirst: Boolean = false, compactThumbnails: Boolean = false) {
     var containingFolder by rememberSaveable { mutableStateOf<String?>(null) }
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
     var query by rememberSaveable { mutableStateOf("") }
     val searchFocus = remember { androidx.compose.ui.focus.FocusRequester() }
-    val thumbnailSize = rememberThumbnailSize()
+    val thumbnailSizeSetting = rememberThumbnailSize()
+    // Recents (Neue Dateien) uses compact thumbnails regardless of the global thumbnail
+    // size setting (his ask 2026-12-04: smaller thumbs/icons there, like CX's recents).
+    val thumbnailSize = if (compactThumbnails) com.stockfileexplorer.app.ThumbnailSize.SMALL else thumbnailSizeSetting
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val status by FileIndex.state.collectAsState()

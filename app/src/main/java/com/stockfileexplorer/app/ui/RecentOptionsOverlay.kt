@@ -21,6 +21,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -77,17 +78,21 @@ internal fun RecentOptionsOverlay(
                                     color = if (active) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
                                     contentColor = if (active) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
                                     shape = tileShape,
-                                    modifier = Modifier.weight(1f).heightIn(min = 82.dp).clip(tileShape)
+                                    modifier = Modifier.weight(1f).heightIn(min = 70.dp).clip(tileShape)
                                         .selectable(selected = active, role = Role.RadioButton, onClick = { onFilter(type) })
                                         .testTag("recent_filter_${type?.name ?: "ALL"}"),
                                 ) {
                                     Column(Modifier.padding(horizontal = 3.dp, vertical = 8.dp),
                                         horizontalAlignment = Alignment.CenterHorizontally,
                                         verticalArrangement = Arrangement.Center) {
-                                        Icon(if (type == null) SfeIcons.InsertDriveFile else categoryIcon(type), null,
-                                            modifier = Modifier.size(26.dp))
+                                        Icon(when (type) {
+                                            null -> SfeIcons.InsertDriveFile
+                                            FileCategory.OTHER -> SfeIcons.GridView
+                                            else -> categoryIcon(type)
+                                        }, null, modifier = Modifier.size(26.dp))
                                         Spacer(Modifier.height(5.dp))
-                                        Text(label, style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
+                                        Text(label, style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center,
+                                            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal)
                                     }
                                 }
                             }
@@ -97,10 +102,10 @@ internal fun RecentOptionsOverlay(
                 Spacer(Modifier.height(8.dp))
                 HorizontalDivider()
                 TextButton(onClick = onStartRange, enabled = rangeAvailable, modifier = Modifier.testTag("recent_range_menu")) {
-                    Text(stringResource(R.string.recent_range_select), color = if (rangeAvailable) MaterialTheme.colorScheme.onSurface else LocalContentColor.current)
+                    Text(stringResource(R.string.recent_range_select), fontWeight = FontWeight.SemiBold, color = if (rangeAvailable) MaterialTheme.colorScheme.onSurface else LocalContentColor.current)
                 }
                 TextButton(onClick = { showSort = !showSort }, modifier = Modifier.testTag("recent_sort_expand")) {
-                    Icon(SfeIcons.Sort, null, modifier = Modifier.size(18.dp))
+                    Icon(SfeIcons.Sort, null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(Modifier.width(8.dp))
                     Text(stringResource(R.string.sort_by) + ": " + recentSortLabel(sort, sort, ascending),
                         color = MaterialTheme.colorScheme.onSurface)

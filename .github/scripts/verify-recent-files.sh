@@ -7,7 +7,7 @@ if [[ ${1:-} == --verify-upgrade ]]; then
   aapt="$ANDROID_HOME/build-tools/35.0.0/aapt"
   expected=5837c9c96e17ecd864a8664d1422c01361423cbd945950043f8fecdd03429173
   previous="$RUNNER_TEMP/sfe-previous-test.apk"
-  curl -fsSL --retry 3 -o "$previous" https://github.com/manuelmania93-svg/FileExplorerCL/releases/download/v0.9.10-mehr-delete-test/File-Explorer-CL-mehr-delete-test.apk
+  curl -fsSL --retry 3 -o "$previous" https://github.com/manuelmania93-svg/FileExplorerCL/releases/download/v0.10.0-recents-test/File-Explorer-CL-0.10.0-recents-test.apk
   for target in "$previous" "$apk"; do
     cert=$("$signer" verify --print-certs "$target" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
     test "$cert" = "$expected"

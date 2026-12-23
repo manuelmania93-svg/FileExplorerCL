@@ -16,6 +16,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -35,12 +36,13 @@ import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
-fun IndexedFilesScreen(category: FileCategory?, title: String, onBack: () -> Unit, searchMode: Boolean = false, selectionMode: Boolean = false, largestFirst: Boolean = false) {
+fun IndexedFilesScreen(category: FileCategory?, title: String, onBack: () -> Unit, searchMode: Boolean = false, selectionMode: Boolean = false, largestFirst: Boolean = false, recentMode: Boolean = false) {
     var containingFolder by rememberSaveable { mutableStateOf<String?>(null) }
-    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
     var query by rememberSaveable { mutableStateOf("") }
     val searchFocus = remember { androidx.compose.ui.focus.FocusRequester() }
-    val thumbnailSize = rememberThumbnailSize()
+    val thumbnailSizeSetting = rememberThumbnailSize()
+    // Keep the compact Neue Dateien rows from the existing test layout.
+    val thumbnailSize = if (recentMode) com.stockfileexplorer.app.ThumbnailSize.SMALL else thumbnailSizeSetting
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val status by FileIndex.state.collectAsState()
@@ -49,9 +51,18 @@ fun IndexedFilesScreen(category: FileCategory?, title: String, onBack: () -> Uni
     var sort by rememberSaveable(category) { mutableStateOf(if (largestFirst) FileIndex.Sort.SIZE else FileIndex.Sort.entries.firstOrNull { it.name == savedSort?.getOrNull(0) } ?: FileIndex.Sort.DATE) }
     var ascending by rememberSaveable(category) { mutableStateOf(if (largestFirst) false else savedSort?.getOrNull(1)?.toBooleanStrictOrNull() ?: false) }
     var sortMenu by remember { mutableStateOf(false) }
-    var totalBytes by remember(category) { mutableStateOf<Long?>(null) }
-    var page by remember(category) { mutableStateOf(FileIndex.Page(emptyList(), false)) }
+    var recentPanelOpen by remember { mutableStateOf(false) }
+    var recentFilter by rememberSaveable { mutableStateOf<FileCategory?>(null) }
+    val visibleCategory = if (recentMode) recentFilter else category
+    // On a filter change, discard the old scroll anchor before the new results arrive.
+    // Scrolling the previous LazyColumn can retain a filtered row that occurs much
+    // later in the new list, hiding its newest entries above the viewport.
+    val listState = key(visibleCategory) { androidx.compose.foundation.lazy.rememberLazyListState() }
+    var totalBytes by remember(visibleCategory) { mutableStateOf<Long?>(null) }
+    var page by remember(visibleCategory) { mutableStateOf(FileIndex.Page(emptyList(), false)) }
     var selection by remember(category) { mutableStateOf(setOf<String>()) }
+    var pickingRange by remember { mutableStateOf(false) }
+    var rangeStart by remember { mutableStateOf<String?>(null) }
     // Floating Rename/Share quick actions card (replaces the bar's old "More" menu):
     // opened by long-press, Select-all or the file menu's Select; leaves with the selection.
     var quickActionsOpen by remember(category) { mutableStateOf(false) }
@@ -68,6 +79,44 @@ fun IndexedFilesScreen(category: FileCategory?, title: String, onBack: () -> Uni
     fun toggle(path: String) { selection = if (path in selection) selection - path else selection + path }
     fun openQuickActions() { quickActionsOpen = true }
     fun closeQuickActions() { quickActionsOpen = false }
+    fun cancelRange() {
+        pickingRange = false
+        rangeStart = null
+    }
+    fun startRange() {
+        closeQuickActions()
+        rangeStart = selection.singleOrNull()?.takeIf { path -> page.items.any { it.file.absolutePath == path } }
+        pickingRange = true
+    }
+    fun pickEndpoint(path: String) {
+        val first = rangeStart
+        if (first == null) {
+            rangeStart = path
+            return
+        }
+        val orderedPaths = page.items.map { it.file.absolutePath }
+        val range = pathsInInclusiveRange(orderedPaths, first, path)
+        if (range.isEmpty()) {
+            // A refreshed index may have removed A; never widen the selection in that case.
+            rangeStart = path.takeIf { it in orderedPaths }
+            return
+        }
+        selection = selection + range
+        cancelRange()
+    }
+    fun filterRecents(filter: FileCategory?) {
+        if (recentFilter == filter) return
+        selection = emptySet()
+        cancelRange()
+        recentFilter = filter
+        limit = 200
+    }
+    fun selectSort(mode: FileIndex.Sort) {
+        if (mode == sort) ascending = !ascending
+        else { sort = mode; ascending = mode == FileIndex.Sort.NAME }
+        FileActionPreferences.saveCategorySort(context, if (largestFirst) "library-large" else if (selectionMode) "library-select" else category?.name ?: "search", sort.name, ascending)
+        limit = 200
+    }
     // The floating card is a selection companion: it leaves when the selection clears.
     LaunchedEffect(selection.isEmpty()) { if (selection.isEmpty()) closeQuickActions() }
     val quickActionsShare: () -> Unit = {
@@ -80,25 +129,25 @@ fun IndexedFilesScreen(category: FileCategory?, title: String, onBack: () -> Uni
     }
     // Query immediately when the user changes category, sort or page size. While the index is
     // still refreshing, reload at most once a second instead of on every 250 ms scan batch.
-    LaunchedEffect(category, sort, ascending, limit, query) {
+    LaunchedEffect(visibleCategory, sort, ascending, limit, query) {
         if (searchMode) {
             selection = emptySet()
             page = FileIndex.Page(emptyList(), false)
             if (query.isBlank()) return@LaunchedEffect
             kotlinx.coroutines.delay(200)
         }
-        page = FileIndex.page(category, limit, sort, ascending, query)
-        totalBytes = FileIndex.totalSize(category, query)
-        var last = android.os.SystemClock.elapsedRealtime()
         var seen = FileIndex.state.value.revision
+        page = FileIndex.page(visibleCategory, limit, sort, ascending, query)
+        totalBytes = FileIndex.totalSize(visibleCategory, query)
+        var last = android.os.SystemClock.elapsedRealtime()
         FileIndex.state.collect { st ->
             if (st.revision == seen) return@collect
             seen = st.revision
             val now = android.os.SystemClock.elapsedRealtime()
             if (!st.refreshing || now - last >= 1000) {
                 last = now
-                page = FileIndex.page(category, limit, sort, ascending, query)
-                totalBytes = FileIndex.totalSize(category, query)
+                page = FileIndex.page(visibleCategory, limit, sort, ascending, query)
+                totalBytes = FileIndex.totalSize(visibleCategory, query)
             }
         }
     }
@@ -106,6 +155,7 @@ fun IndexedFilesScreen(category: FileCategory?, title: String, onBack: () -> Uni
     // With nothing selected, Back leaves the screen (category list, Recents caller or the
     // analysis) instead of falling through to the system and closing the whole app.
     BackHandler(enabled = containingFolder == null && selection.isEmpty()) { onBack() }
+    BackHandler(enabled = containingFolder == null && pickingRange) { cancelRange() }
     val folder = containingFolder
     if (folder != null) {
         BrowserScreen(startPath = folder, onNavigateUp = { containingFolder = null })
@@ -113,45 +163,58 @@ fun IndexedFilesScreen(category: FileCategory?, title: String, onBack: () -> Uni
     }
     Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize()) {
-        TopAppBar(title = { Text(if (selection.isEmpty()) title else stringResource(R.string.selected_count, selection.size)) },
-            navigationIcon = { IconButton(onClick = { if (selection.isEmpty()) onBack() else selection = emptySet() }) { Icon(Icons.Filled.ArrowBack, null) } },
+        TopAppBar(title = {
+            Column {
+                Text(if (selection.isEmpty() || pickingRange) title else stringResource(R.string.selected_count, selection.size),
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (recentMode && selection.isEmpty()) recentFilter?.let {
+                    Text(categoryLabel(it), style = MaterialTheme.typography.labelMedium,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("recent_active_filter"))
+                }
+            }
+        }, navigationIcon = { IconButton(onClick = {
+            if (pickingRange) cancelRange() else if (selection.isEmpty()) onBack() else selection = emptySet()
+        }) { Icon(Icons.Filled.ArrowBack, null) } },
             actions = {
-                if (selection.isEmpty()) {
+                if (!pickingRange && selection.isEmpty()) {
                     if (totalBytes != null && (!searchMode || query.isNotBlank())) Text(
                         (if (status.refreshing || status.incomplete) "≈ " else "") + FileLogic.formatSize(totalBytes!!),
                         Modifier.testTag("category_total"), style = MaterialTheme.typography.labelMedium)
-                    Box {
-                        IconButton(onClick = { sortMenu = true }, modifier = Modifier.testTag("sort_button")) {
-                            Icon(SfeIcons.Sort, stringResource(R.string.sort_by))
+                    if (recentMode) {
+                        IconButton(onClick = { recentPanelOpen = true }, modifier = Modifier.testTag("recent_menu")) {
+                            Icon(SfeIcons.Sort, stringResource(R.string.recent_options))
                         }
-                        DropdownMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
-                            Text(stringResource(R.string.sort_by), style = MaterialTheme.typography.labelSmall,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
-                            FileIndex.Sort.entries.forEach { mode ->
-                                val label = stringResource(when (mode) {
-                                    FileIndex.Sort.DATE -> R.string.sort_date
-                                    FileIndex.Sort.NAME -> R.string.sort_name
-                                    FileIndex.Sort.SIZE -> R.string.sort_size
-                                })
-                                DropdownMenuItem(
-                                    text = { Text(if (mode == sort) label + (if (ascending) "  ↑" else "  ↓") else label) },
-                                    onClick = {
-                                        if (mode == sort) ascending = !ascending
-                                        else { sort = mode; ascending = mode == FileIndex.Sort.NAME }
-                                        FileActionPreferences.saveCategorySort(context, if (largestFirst) "library-large" else if (selectionMode) "library-select" else category?.name ?: "search", sort.name, ascending)
-                                        limit = 200
-                                        sortMenu = false
-                                    })
+                    } else {
+                        Box {
+                            IconButton(onClick = { sortMenu = true }, modifier = Modifier.testTag("sort_button")) {
+                                Icon(SfeIcons.Sort, stringResource(R.string.sort_by))
+                            }
+                            DropdownMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
+                                Text(stringResource(R.string.sort_by), style = MaterialTheme.typography.labelSmall,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
+                                FileIndex.Sort.entries.forEach { mode ->
+                                    DropdownMenuItem(
+                                        text = { Text(recentSortLabel(mode, sort, ascending)) },
+                                        onClick = { selectSort(mode); sortMenu = false },
+                                    )
+                                }
                             }
                         }
                     }
                 }
-                if (selection.isNotEmpty()) {
+                if (!pickingRange && selection.isNotEmpty()) {
+                    if (recentMode) {
+                        val rangeLabel = stringResource(R.string.recent_range_select)
+                        IconButton(onClick = { startRange() }, modifier = Modifier.testTag("recent_range_selection")
+                            .semantics { contentDescription = rangeLabel }) {
+                            Text("A–B", style = MaterialTheme.typography.labelMedium)
+                        }
+                    }
                     IconButton(onClick = { com.stockfileexplorer.app.copyPaths(context, selection.sorted()) }, modifier = Modifier.testTag("selection_copy_path")) {
                         Icon(SfeIcons.Link, stringResource(R.string.copy_path))
                     }
                     IconButton(onClick = { scope.launch {
-                        val all = FileIndex.page(category, Int.MAX_VALUE, sort, ascending, query).items.map { it.file.absolutePath }
+                        val all = FileIndex.page(visibleCategory, Int.MAX_VALUE, sort, ascending, query).items.map { it.file.absolutePath }
                         selection = all.filterNot { it in selection }.toSet()
                         openQuickActions()
                     } }, modifier = Modifier.testTag("selection_invert")) {
@@ -160,13 +223,38 @@ fun IndexedFilesScreen(category: FileCategory?, title: String, onBack: () -> Uni
                     }
                     IconButton(onClick = {
                         scope.launch {
-                            selection = FileIndex.page(category, Int.MAX_VALUE, sort, ascending, query).items
+                            selection = FileIndex.page(visibleCategory, Int.MAX_VALUE, sort, ascending, query).items
                                 .map { it.file.absolutePath }.toSet()
                             openQuickActions()
                         }
                     }, modifier = Modifier.testTag("selection_all")) { Icon(SfeIcons.CheckBox, stringResource(R.string.select_all)) }
                 }
             })
+        if (recentMode && recentPanelOpen) {
+            // Anchor to the full width directly below the toolbar, not to the tiny icon.
+            Box(Modifier.fillMaxWidth().height(0.dp)) {
+                RecentOptionsOverlay(
+                    activeType = recentFilter,
+                    sort = sort,
+                    ascending = ascending,
+                    rangeAvailable = page.items.isNotEmpty(),
+                    onFilter = { recentPanelOpen = false; filterRecents(it) },
+                    onStartRange = { recentPanelOpen = false; startRange() },
+                    onSort = { recentPanelOpen = false; selectSort(it) },
+                    onDismiss = { recentPanelOpen = false },
+                )
+            }
+        }
+        if (pickingRange) {
+            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(if (rangeStart == null) R.string.recent_pick_first else R.string.recent_pick_last),
+                    style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f).testTag("recent_range_hint"))
+                TextButton(onClick = { cancelRange() },
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface)) {
+                    Text(stringResource(R.string.cancel))
+                }
+            }
+        }
         if (searchMode) {
             OutlinedTextField(value = query, onValueChange = { query = it; limit = 200 }, singleLine = true,
                 label = { Text(stringResource(R.string.search_filename)) },
@@ -183,14 +271,24 @@ fun IndexedFilesScreen(category: FileCategory?, title: String, onBack: () -> Uni
         } else LazyColumn(Modifier.weight(1f), state = listState) {
             items(page.items.size, key = { page.items[it].file.absolutePath }) { n ->
                 val item = page.items[n]
-                Row(Modifier.fillMaxWidth().testTag("file_row_${item.name}").combinedClickable(
-                    onClick = { if (selectionMode || selection.isNotEmpty()) toggle(item.file.absolutePath) else openFile(context, item.file, noApp, page.items.map { it.file }) },
-                    onLongClick = {
-                        toggle(item.file.absolutePath)
-                        quickActionsOpen = selection.isNotEmpty()
+                val path = item.file.absolutePath
+                val selectOrOpen: () -> Unit = {
+                    when {
+                        pickingRange -> pickEndpoint(path)
+                        selectionMode || selection.isNotEmpty() -> toggle(path)
+                        else -> openFile(context, item.file, noApp, page.items.map { it.file })
                     }
+                }
+                val longSelect: () -> Unit = {
+                    toggle(path)
+                    quickActionsOpen = selection.isNotEmpty()
+                }
+                Row(Modifier.fillMaxWidth().testTag("file_row_${item.name}").combinedClickable(
+                    onClick = selectOrOpen,
+                    onLongClick = if (pickingRange) null else longSelect,
                 ).padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    if (selectionMode || selection.isNotEmpty()) Checkbox(item.file.absolutePath in selection, { toggle(item.file.absolutePath) })
+                    if (pickingRange || selectionMode || selection.isNotEmpty())
+                        Checkbox(path in selection || (pickingRange && path == rangeStart), { selectOrOpen() })
                     Box {
                         FileIcon(item, thumbnailSize.listDp)
                         if (item.file.absolutePath in favoritePaths) {
@@ -208,7 +306,7 @@ fun IndexedFilesScreen(category: FileCategory?, title: String, onBack: () -> Uni
                         Text(FileLogic.formatSize(item.size) + " • " + FileLogic.formatDate(item.lastModified), style = MaterialTheme.typography.bodySmall)
                         Text(item.file.parent ?: "", style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-                    IconButton(onClick = { menu = item }) { Icon(Icons.Filled.MoreVert, stringResource(R.string.file_actions_for, item.name)) }
+                    if (!pickingRange) IconButton(onClick = { menu = item }) { Icon(Icons.Filled.MoreVert, stringResource(R.string.file_actions_for, item.name)) }
                 }
                 HorizontalDivider()
             }
@@ -216,14 +314,14 @@ fun IndexedFilesScreen(category: FileCategory?, title: String, onBack: () -> Uni
                 TextButton(onClick = { limit += 200 }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.load_more)) }
             }
         }
-        if (selection.isNotEmpty()) {
+        if (selection.isNotEmpty() && !pickingRange) {
             // Copy/Move need the FileItems; a select-all can cover files beyond the loaded page,
             // so fall back to one full index query in that case.
             fun collectSelected(onReady: (List<FileItem>) -> Unit) {
                 val loaded = page.items.filter { it.file.absolutePath in selection }
                 if (loaded.size == selection.size) { onReady(loaded); return }
                 scope.launch {
-                    val all = FileIndex.page(category, Int.MAX_VALUE, sort, ascending, query).items
+                    val all = FileIndex.page(visibleCategory, Int.MAX_VALUE, sort, ascending, query).items
                     onReady(all.filter { it.file.absolutePath in selection })
                 }
             }

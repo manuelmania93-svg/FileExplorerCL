@@ -18,6 +18,13 @@
     <string name="cat_apps">APK files</string>
     <string name="cat_archives">Archives</string>
     <string name="cat_recent">Recent files</string>
+    <string name="recent_options">Recent files menu</string>
+    <string name="recent_range_select">Select range (A–B)</string>
+    <string name="recent_file_types">File type</string>
+    <string name="recent_all_types">All files</string>
+    <string name="recent_close_options">Close</string>
+    <string name="recent_pick_first">Tap the first file (A).</string>
+    <string name="recent_pick_last">Tap the last file (B).</string>
     <string name="cat_etc">etc.</string>
     <string name="menu_open">Open</string>
     <string name="file_actions">File actions</string>

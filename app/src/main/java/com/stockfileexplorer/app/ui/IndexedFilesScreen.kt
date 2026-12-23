@@ -39,7 +39,6 @@ import kotlinx.coroutines.withContext
 @Composable
 fun IndexedFilesScreen(category: FileCategory?, title: String, onBack: () -> Unit, searchMode: Boolean = false, selectionMode: Boolean = false, largestFirst: Boolean = false, recentMode: Boolean = false) {
     var containingFolder by rememberSaveable { mutableStateOf<String?>(null) }
-    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
     var query by rememberSaveable { mutableStateOf("") }
     val searchFocus = remember { androidx.compose.ui.focus.FocusRequester() }
     val thumbnailSizeSetting = rememberThumbnailSize()
@@ -55,6 +54,10 @@ fun IndexedFilesScreen(category: FileCategory?, title: String, onBack: () -> Uni
     var sortMenu by remember { mutableStateOf(false) }
     var recentFilter by rememberSaveable { mutableStateOf<FileCategory?>(null) }
     val visibleCategory = if (recentMode) recentFilter else category
+    // On a filter change, discard the old scroll anchor before the new results arrive.
+    // Scrolling the previous LazyColumn can retain a filtered row that occurs much
+    // later in the new list, hiding its newest entries above the viewport.
+    val listState = key(visibleCategory) { androidx.compose.foundation.lazy.rememberLazyListState() }
     var totalBytes by remember(visibleCategory) { mutableStateOf<Long?>(null) }
     var page by remember(visibleCategory) { mutableStateOf(FileIndex.Page(emptyList(), false)) }
     var selection by remember(category) { mutableStateOf(setOf<String>()) }
@@ -107,7 +110,6 @@ fun IndexedFilesScreen(category: FileCategory?, title: String, onBack: () -> Uni
         cancelRange()
         recentFilter = filter
         limit = 200
-        scope.launch { listState.scrollToItem(0) }
     }
     // The floating card is a selection companion: it leaves when the selection clears.
     LaunchedEffect(selection.isEmpty()) { if (selection.isEmpty()) closeQuickActions() }
@@ -252,7 +254,10 @@ fun IndexedFilesScreen(category: FileCategory?, title: String, onBack: () -> Uni
             Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(if (rangeStart == null) R.string.recent_pick_first else R.string.recent_pick_last),
                     style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f).testTag("recent_range_hint"))
-                TextButton(onClick = { cancelRange() }) { Text(stringResource(R.string.cancel)) }
+                TextButton(onClick = { cancelRange() },
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface)) {
+                    Text(stringResource(R.string.cancel))
+                }
             }
         }
         if (searchMode) {

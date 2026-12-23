@@ -99,6 +99,7 @@ class RecentFilesToolsTest {
             assertFalse(device.hasObject(By.res("file_row_$clip")))
             tag("recent_menu").click(); tag("recent_range_menu").click()
             row(last).click()
+            text(enDe("Tap the last file (B).", "Tippe auf die letzte Datei (B)."))
             screenshot("range-pick-last")
             row(first).click()
             selected(3)
@@ -125,6 +126,10 @@ class RecentFilesToolsTest {
             selected(3)
             device.pressBack()
             tag("recent_menu")
+        } catch (error: Throwable) {
+            runCatching { screenshot("failure") }
+            runCatching { device.dumpWindowHierarchy(File(download, "sfe-recent-${enDe("en", "de")}-failure.xml")) }
+            throw error
         } finally {
             folder.deleteRecursively()
             FileIndex.invalidate(full = true)

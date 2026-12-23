@@ -14,6 +14,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
@@ -34,7 +35,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class, ExperimentalComposeUiApi::class)
 @Composable
 fun IndexedFilesScreen(category: FileCategory?, title: String, onBack: () -> Unit, searchMode: Boolean = false, selectionMode: Boolean = false, largestFirst: Boolean = false, recentMode: Boolean = false) {
     var containingFolder by rememberSaveable { mutableStateOf<String?>(null) }
@@ -127,10 +128,10 @@ fun IndexedFilesScreen(category: FileCategory?, title: String, onBack: () -> Uni
             if (query.isBlank()) return@LaunchedEffect
             kotlinx.coroutines.delay(200)
         }
+        var seen = FileIndex.state.value.revision
         page = FileIndex.page(visibleCategory, limit, sort, ascending, query)
         totalBytes = FileIndex.totalSize(visibleCategory, query)
         var last = android.os.SystemClock.elapsedRealtime()
-        var seen = FileIndex.state.value.revision
         FileIndex.state.collect { st ->
             if (st.revision == seen) return@collect
             seen = st.revision

@@ -18,6 +18,13 @@
     <string name="cat_apps">APK-Dateien</string>
     <string name="cat_archives">Archive</string>
     <string name="cat_recent">Neue Dateien</string>
+    <string name="recent_options">Menü für neue Dateien</string>
+    <string name="recent_range_select">Bereich auswählen (A–B)</string>
+    <string name="recent_file_types">Dateityp</string>
+    <string name="recent_all_types">Alle Dateien</string>
+    <string name="recent_filter_active">Aktiver Filter</string>
+    <string name="recent_pick_first">Tippe auf die erste Datei (A).</string>
+    <string name="recent_pick_last">Tippe auf die letzte Datei (B).</string>
     <string name="cat_etc">etc.</string>
     <string name="menu_open">Öffnen</string>
     <string name="file_actions">Dateiaktionen</string>

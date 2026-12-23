@@ -353,6 +353,7 @@ fun IndexedFilesScreen(category: FileCategory?, title: String, onBack: () -> Uni
             renameEnabled = selection.size == 1,
             onShare = quickActionsShare,
             onRename = quickActionsRename,
+            onDelete = { deletes = selection.map { java.io.File(it) } },
             modifier = Modifier.align(Alignment.CenterEnd),
         )
     }
@@ -361,6 +362,7 @@ fun IndexedFilesScreen(category: FileCategory?, title: String, onBack: () -> Uni
             renameEnabled = selection.size == 1,
             onShare = quickActionsShare,
             onRename = quickActionsRename,
+            onDelete = { deletes = selection.map { java.io.File(it) } },
             onDismiss = { quickActionsOpen = false },
         )
     }

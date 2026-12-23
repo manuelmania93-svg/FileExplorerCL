@@ -538,6 +538,7 @@ fun BrowserScreen(
             renameEnabled = selection.size == 1,
             onShare = quickActionsShare,
             onRename = quickActionsRename,
+            onDelete = { showDeleteConfirm = true },
             modifier = Modifier.align(Alignment.CenterEnd),
         )
     }
@@ -546,6 +547,7 @@ fun BrowserScreen(
             renameEnabled = selection.size == 1,
             onShare = quickActionsShare,
             onRename = quickActionsRename,
+            onDelete = { showDeleteConfirm = true },
             onDismiss = { quickActionsOpen = false },
         )
     }

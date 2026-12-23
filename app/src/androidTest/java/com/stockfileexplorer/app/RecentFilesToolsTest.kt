@@ -62,13 +62,12 @@ class RecentFilesToolsTest {
             context.startActivity(Intent(context, MainActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
             tag("home_recent_tile").click()
-            text(enDe("Recent files", "Neue Dateien"))
+            val header = text(enDe("Recent files", "Neue Dateien")).visibleBounds
             row(first)
             tag("recent_menu").click()
             text(enDe("Select range (A–B)", "Bereich auswählen (A–B)"))
             text(enDe("File type", "Dateityp"))
             val overlay = tag("recent_overlay").visibleBounds
-            val header = text(enDe("Recent files", "Neue Dateien")).visibleBounds
             assertTrue("Overlay should be below the title", overlay.top >= header.bottom)
             assertTrue("Panel should cover only the top of the file list", overlay.bottom < device.displayHeight * 0.75)
             screenshot("menu")

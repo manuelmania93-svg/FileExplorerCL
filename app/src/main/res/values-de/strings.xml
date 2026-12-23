@@ -22,7 +22,7 @@
     <string name="recent_range_select">Bereich auswählen (A–B)</string>
     <string name="recent_file_types">Dateityp</string>
     <string name="recent_all_types">Alle Dateien</string>
-    <string name="recent_filter_active">Aktiver Filter</string>
+    <string name="recent_close_options">Schließen</string>
     <string name="recent_pick_first">Tippe auf die erste Datei (A).</string>
     <string name="recent_pick_last">Tippe auf die letzte Datei (B).</string>
     <string name="cat_etc">etc.</string>

@@ -67,8 +67,22 @@ class RecentFilesToolsTest {
             tag("recent_menu").click()
             text(enDe("Select range (A–B)", "Bereich auswählen (A–B)"))
             text(enDe("File type", "Dateityp"))
+            val overlay = tag("recent_overlay").visibleBounds
+            val header = text(enDe("Recent files", "Neue Dateien")).visibleBounds
+            assertTrue("Overlay should be below the title", overlay.top >= header.bottom)
+            assertTrue("Panel should cover only the top of the file list", overlay.bottom < device.displayHeight * 0.75)
             screenshot("menu")
-            tag("recent_filter_VIDEOS").click()
+            tag("recent_overlay_close").click()
+            assertTrue(device.wait(Until.gone(By.res("recent_overlay")), 5000))
+            row(first)
+            tag("recent_menu").click()
+            val reopened = tag("recent_overlay").visibleBounds
+            device.click(reopened.centerX(), reopened.bottom + 30)
+            assertTrue("Outside tap dismisses the overlay", device.wait(Until.gone(By.res("recent_overlay")), 5000))
+            row(first)
+            tag("recent_menu").click(); tag("recent_sort_expand").click(); tag("recent_sort_NAME").click()
+            tag("recent_menu").click(); tag("recent_sort_expand").click(); tag("recent_sort_DATE").click()
+            filter("VIDEOS")
             assertEquals("Videos", tag("recent_active_filter").text)
             row(clip)
             assertFalse(device.hasObject(By.res("file_row_$first")))

@@ -14,7 +14,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
@@ -35,7 +34,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class, ExperimentalComposeUiApi::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun IndexedFilesScreen(category: FileCategory?, title: String, onBack: () -> Unit, searchMode: Boolean = false, selectionMode: Boolean = false, largestFirst: Boolean = false, recentMode: Boolean = false) {
     var containingFolder by rememberSaveable { mutableStateOf<String?>(null) }
@@ -52,6 +51,7 @@ fun IndexedFilesScreen(category: FileCategory?, title: String, onBack: () -> Uni
     var sort by rememberSaveable(category) { mutableStateOf(if (largestFirst) FileIndex.Sort.SIZE else FileIndex.Sort.entries.firstOrNull { it.name == savedSort?.getOrNull(0) } ?: FileIndex.Sort.DATE) }
     var ascending by rememberSaveable(category) { mutableStateOf(if (largestFirst) false else savedSort?.getOrNull(1)?.toBooleanStrictOrNull() ?: false) }
     var sortMenu by remember { mutableStateOf(false) }
+    var recentPanelOpen by remember { mutableStateOf(false) }
     var recentFilter by rememberSaveable { mutableStateOf<FileCategory?>(null) }
     val visibleCategory = if (recentMode) recentFilter else category
     // On a filter change, discard the old scroll anchor before the new results arrive.
@@ -109,6 +109,12 @@ fun IndexedFilesScreen(category: FileCategory?, title: String, onBack: () -> Uni
         selection = emptySet()
         cancelRange()
         recentFilter = filter
+        limit = 200
+    }
+    fun selectSort(mode: FileIndex.Sort) {
+        if (mode == sort) ascending = !ascending
+        else { sort = mode; ascending = mode == FileIndex.Sort.NAME }
+        FileActionPreferences.saveCategorySort(context, if (largestFirst) "library-large" else if (selectionMode) "library-select" else category?.name ?: "search", sort.name, ascending)
         limit = 200
     }
     // The floating card is a selection companion: it leaves when the selection clears.
@@ -174,50 +180,24 @@ fun IndexedFilesScreen(category: FileCategory?, title: String, onBack: () -> Uni
                     if (totalBytes != null && (!searchMode || query.isNotBlank())) Text(
                         (if (status.refreshing || status.incomplete) "≈ " else "") + FileLogic.formatSize(totalBytes!!),
                         Modifier.testTag("category_total"), style = MaterialTheme.typography.labelMedium)
-                    Box {
-                        IconButton(onClick = { sortMenu = true }, modifier = Modifier.testTag(if (recentMode) "recent_menu" else "sort_button")) {
-                            Icon(SfeIcons.Sort, stringResource(if (recentMode) R.string.recent_options else R.string.sort_by))
+                    if (recentMode) {
+                        IconButton(onClick = { recentPanelOpen = true }, modifier = Modifier.testTag("recent_menu")) {
+                            Icon(SfeIcons.Sort, stringResource(R.string.recent_options))
                         }
-                        DropdownMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false },
-                            modifier = Modifier.semantics { testTagsAsResourceId = true }) {
-                            if (recentMode) {
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.recent_range_select)) },
-                                    enabled = page.items.isNotEmpty(),
-                                    onClick = { sortMenu = false; startRange() },
-                                    modifier = Modifier.testTag("recent_range_menu"),
-                                )
-                                HorizontalDivider()
-                                Text(stringResource(R.string.recent_file_types), style = MaterialTheme.typography.labelSmall,
+                    } else {
+                        Box {
+                            IconButton(onClick = { sortMenu = true }, modifier = Modifier.testTag("sort_button")) {
+                                Icon(SfeIcons.Sort, stringResource(R.string.sort_by))
+                            }
+                            DropdownMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
+                                Text(stringResource(R.string.sort_by), style = MaterialTheme.typography.labelSmall,
                                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
-                                (listOf(null) + FileCategory.entries).forEach { filter ->
+                                FileIndex.Sort.entries.forEach { mode ->
                                     DropdownMenuItem(
-                                        text = { Text(if (filter == null) stringResource(R.string.recent_all_types) else categoryLabel(filter)) },
-                                        leadingIcon = { Icon(if (filter == null) SfeIcons.InsertDriveFile else categoryIcon(filter), null) },
-                                        trailingIcon = { if (filter == recentFilter) Icon(Icons.Filled.Check, stringResource(R.string.recent_filter_active)) },
-                                        modifier = Modifier.testTag("recent_filter_${filter?.name ?: "ALL"}"),
-                                        onClick = { sortMenu = false; filterRecents(filter) },
+                                        text = { Text(recentSortLabel(mode, sort, ascending)) },
+                                        onClick = { selectSort(mode); sortMenu = false },
                                     )
                                 }
-                                HorizontalDivider()
-                            }
-                            Text(stringResource(R.string.sort_by), style = MaterialTheme.typography.labelSmall,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
-                            FileIndex.Sort.entries.forEach { mode ->
-                                val label = stringResource(when (mode) {
-                                    FileIndex.Sort.DATE -> R.string.sort_date
-                                    FileIndex.Sort.NAME -> R.string.sort_name
-                                    FileIndex.Sort.SIZE -> R.string.sort_size
-                                })
-                                DropdownMenuItem(
-                                    text = { Text(if (mode == sort) label + (if (ascending) "  ↑" else "  ↓") else label) },
-                                    onClick = {
-                                        if (mode == sort) ascending = !ascending
-                                        else { sort = mode; ascending = mode == FileIndex.Sort.NAME }
-                                        FileActionPreferences.saveCategorySort(context, if (largestFirst) "library-large" else if (selectionMode) "library-select" else category?.name ?: "search", sort.name, ascending)
-                                        limit = 200
-                                        sortMenu = false
-                                    })
                             }
                         }
                     }
@@ -250,6 +230,21 @@ fun IndexedFilesScreen(category: FileCategory?, title: String, onBack: () -> Uni
                     }, modifier = Modifier.testTag("selection_all")) { Icon(SfeIcons.CheckBox, stringResource(R.string.select_all)) }
                 }
             })
+        if (recentMode && recentPanelOpen) {
+            // Anchor to the full width directly below the toolbar, not to the tiny icon.
+            Box(Modifier.fillMaxWidth().height(0.dp)) {
+                RecentOptionsOverlay(
+                    activeType = recentFilter,
+                    sort = sort,
+                    ascending = ascending,
+                    rangeAvailable = page.items.isNotEmpty(),
+                    onFilter = { recentPanelOpen = false; filterRecents(it) },
+                    onStartRange = { recentPanelOpen = false; startRange() },
+                    onSort = { recentPanelOpen = false; selectSort(it) },
+                    onDismiss = { recentPanelOpen = false },
+                )
+            }
+        }
         if (pickingRange) {
             Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(if (rangeStart == null) R.string.recent_pick_first else R.string.recent_pick_last),

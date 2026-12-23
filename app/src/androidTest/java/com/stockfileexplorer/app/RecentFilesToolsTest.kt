@@ -1,10 +1,13 @@
 package com.stockfileexplorer.app
 
 import android.content.Intent
+import android.graphics.Rect
+import android.os.SystemClock
 import android.os.Environment
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
+import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
@@ -34,6 +37,14 @@ class RecentFilesToolsTest {
         ?: error("Missing UI resource: $value")
     private fun text(value: String): UiObject2 = device.wait(Until.findObject(By.text(value)), 15000)
         ?: error("Missing UI text: $value")
+    private fun settledBounds(refind: () -> UiObject2): Rect {
+        // Compose may replace accessibility nodes while initial indexing updates the shell.
+        // Refetch the node instead of relaxing a layout assertion or replaying a click.
+        repeat(6) {
+            try { return refind().visibleBounds } catch (_: StaleObjectException) { SystemClock.sleep(150) }
+        }
+        error("The accessibility node kept changing during the bounds check")
+    }
     private fun row(name: String) = tag("file_row_$name")
     private fun filter(type: String) { tag("recent_menu").click(); tag("recent_filter_$type").click() }
     private fun selected(count: Int) = text(enDe("$count selected", "$count ausgewählt"))
@@ -62,12 +73,12 @@ class RecentFilesToolsTest {
             context.startActivity(Intent(context, MainActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
             tag("home_recent_tile").click()
-            val header = text(enDe("Recent files", "Neue Dateien")).visibleBounds
             row(first)
+            val header = settledBounds { text(enDe("Recent files", "Neue Dateien")) }
             tag("recent_menu").click()
             text(enDe("Select range (A–B)", "Bereich auswählen (A–B)"))
             text(enDe("File type", "Dateityp"))
-            val overlay = tag("recent_overlay").visibleBounds
+            val overlay = settledBounds { tag("recent_overlay") }
             assertTrue("Overlay should be below the title", overlay.top >= header.bottom)
             assertTrue("Panel should cover only the top of the file list", overlay.bottom < device.displayHeight * 0.75)
             screenshot("menu")
@@ -75,7 +86,7 @@ class RecentFilesToolsTest {
             assertTrue(device.wait(Until.gone(By.res("recent_overlay")), 5000))
             row(first)
             tag("recent_menu").click()
-            val reopened = tag("recent_overlay").visibleBounds
+            val reopened = settledBounds { tag("recent_overlay") }
             device.click(reopened.centerX(), reopened.bottom + 30)
             assertTrue("Outside tap dismisses the overlay", device.wait(Until.gone(By.res("recent_overlay")), 5000))
             row(first)

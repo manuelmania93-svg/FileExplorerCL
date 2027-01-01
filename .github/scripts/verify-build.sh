@@ -105,6 +105,11 @@ run_pyramid_tests() {
   if_package_present "usage-stats reset" adb shell appops set com.stockfileexplorer.app android:get_usage_stats default
 }
 mkdir -p app/build/reports/device
+if [ "${4:-false}" = "true" ]; then
+  bash .github/scripts/verify-recent-files.sh --verify-upgrade || { capture; exit 1; }
+  capture
+  exit 0
+fi
 ./gradlew installDebug
 adb shell appops set com.stockfileexplorer.app MANAGE_EXTERNAL_STORAGE allow
 ./gradlew installDebug
@@ -137,6 +142,10 @@ out=$(adb install -r -d "$RUNNER_TEMP/sfe-0.2.11.apk"); echo "$out"; echo "$out"
 out=$(adb install -r app/build/outputs/apk/debug/app-debug.apk); echo "$out"; echo "$out" | grep -q Success
 adb shell dumpsys package com.stockfileexplorer.app | grep -E 'versionCode|versionName'
 if [ "${1:-false}" = "true" ]; then exit 0; fi
+bash .github/scripts/verify-recent-files.sh || { capture; FAILED_SUITES="$FAILED_SUITES recent-files"; }
+capture
+# Keep new image evidence out of the shared Download fixture for subsequent suites.
+adb shell 'rm -f /sdcard/Download/sfe-recent-*.png'
 ./gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.stockfileexplorer.app.GateFlowTest -Pandroid.testInstrumentationRunnerArguments.capture=gate || { capture; FAILED_SUITES="$FAILED_SUITES line$LINENO"; }
 capture
 adb shell cmd uimode night yes
@@ -277,7 +286,7 @@ out=$(adb install -r app/build/outputs/apk/debug/app-debug.apk); echo "$out"; ec
 curl -fL --retry 3 -o "$RUNNER_TEMP/sfe-0.2.0.apk" https://github.com/manuelmania93-svg/StockFileExplorer/releases/download/v0.2.0/StockFileExplorer-0.2.0.apk
 out=$(adb install -r -d "$RUNNER_TEMP/sfe-0.2.0.apk"); echo "$out"; echo "$out" | grep -q Success
 out=$(adb install -r app/build/outputs/apk/debug/app-debug.apk); echo "$out"; echo "$out" | grep -q Success
-adb shell dumpsys package com.stockfileexplorer.app | grep -E 'versionCode|versionName' 
+adb shell dumpsys package com.stockfileexplorer.app | grep -E 'versionCode|versionName'
 capture
 bash .github/scripts/verify-upgrade-published.sh || FAILED_SUITES="$FAILED_SUITES upgrade-from-published-0.3.0"
 capture

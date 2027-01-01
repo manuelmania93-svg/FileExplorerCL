@@ -12,6 +12,10 @@ on:
         description: Run the scoped remote/search/totals tests only
         type: boolean
         default: false
+      recent_files_only:
+        description: Run the Recent files range/filter tests in English and German, including install-over
+        type: boolean
+        default: false
       pyramid_only:
         description: Run only the storage pyramid tests
         type: boolean
@@ -67,7 +71,7 @@ jobs:
           profile: pixel_2
           disable-animations: true
           script: |
-            bash .github/scripts/verify-build.sh '${{ inputs.playback_only }}' '${{ inputs.pyramid_only }}' '${{ inputs.upgrade_viewers_only }}'
+            bash .github/scripts/verify-build.sh '${{ inputs.playback_only }}' '${{ inputs.pyramid_only }}' '${{ inputs.upgrade_viewers_only }}' '${{ inputs.recent_files_only }}'
       - uses: actions/upload-artifact@v4
         if: always()
         with:

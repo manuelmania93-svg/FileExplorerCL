@@ -63,6 +63,10 @@ fun IndexedFilesScreen(category: FileCategory?, title: String, onBack: () -> Uni
     var selection by remember(category) { mutableStateOf(setOf<String>()) }
     var pickingRange by remember { mutableStateOf(false) }
     var rangeStart by remember { mutableStateOf<String?>(null) }
+    // Row order captured when A was picked: a live index refresh must never move the anchor
+    // under the user's finger or make the second tap resolve against a different order.
+    var rangeOrder by remember { mutableStateOf<List<String>>(emptyList()) }
+    var anchorAdded by remember { mutableStateOf(false) }
     // Floating Rename/Share quick actions card (replaces the bar's old "More" menu):
     // opened by long-press, Select-all or the file menu's Select; leaves with the selection.
     var quickActionsOpen by remember(category) { mutableStateOf(false) }
@@ -82,23 +86,45 @@ fun IndexedFilesScreen(category: FileCategory?, title: String, onBack: () -> Uni
     fun cancelRange() {
         pickingRange = false
         rangeStart = null
+        rangeOrder = emptyList()
+        anchorAdded = false
+    }
+    // Leaving A–B before B drops the anchor again, so Cancel never leaves a stray pick behind.
+    fun abortRange() {
+        val anchor = rangeStart
+        if (anchor != null && anchorAdded) selection = selection - anchor
+        cancelRange()
     }
     fun startRange() {
         closeQuickActions()
         rangeStart = selection.singleOrNull()?.takeIf { path -> page.items.any { it.file.absolutePath == path } }
+        rangeOrder = page.items.map { it.file.absolutePath }
+        anchorAdded = false
         pickingRange = true
     }
     fun pickEndpoint(path: String) {
         val first = rangeStart
         if (first == null) {
+            // Select A right away: the first tap has to confirm itself on the row.
+            anchorAdded = path !in selection
+            selection = selection + path
             rangeStart = path
+            rangeOrder = page.items.map { it.file.absolutePath }
             return
         }
-        val orderedPaths = page.items.map { it.file.absolutePath }
-        val range = pathsInInclusiveRange(orderedPaths, first, path)
+        val shown = page.items.map { it.file.absolutePath }
+        val order = when {
+            first in shown && path in shown -> shown
+            first in rangeOrder && path in rangeOrder -> rangeOrder
+            else -> shown
+        }
+        val range = pathsInInclusiveRange(order, first, path)
         if (range.isEmpty()) {
-            // A refreshed index may have removed A; never widen the selection in that case.
-            rangeStart = path.takeIf { it in orderedPaths }
+            // Both endpoints left the list: restart from this row instead of widening the selection.
+            anchorAdded = path !in selection
+            selection = selection + path
+            rangeStart = path
+            rangeOrder = shown
             return
         }
         selection = selection + range
@@ -107,7 +133,7 @@ fun IndexedFilesScreen(category: FileCategory?, title: String, onBack: () -> Uni
     fun filterRecents(filter: FileCategory?) {
         if (recentFilter == filter) return
         selection = emptySet()
-        cancelRange()
+        abortRange()
         recentFilter = filter
         limit = 200
     }
@@ -143,6 +169,9 @@ fun IndexedFilesScreen(category: FileCategory?, title: String, onBack: () -> Uni
         FileIndex.state.collect { st ->
             if (st.revision == seen) return@collect
             seen = st.revision
+            // Freeze the shown order while A–B is picking: a refresh would shift rows under
+            // the user's finger and could resolve B against a different list than A was in.
+            if (pickingRange) return@collect
             val now = android.os.SystemClock.elapsedRealtime()
             if (!st.refreshing || now - last >= 1000) {
                 last = now
@@ -155,7 +184,7 @@ fun IndexedFilesScreen(category: FileCategory?, title: String, onBack: () -> Uni
     // With nothing selected, Back leaves the screen (category list, Recents caller or the
     // analysis) instead of falling through to the system and closing the whole app.
     BackHandler(enabled = containingFolder == null && selection.isEmpty()) { onBack() }
-    BackHandler(enabled = containingFolder == null && pickingRange) { cancelRange() }
+    BackHandler(enabled = containingFolder == null && pickingRange) { abortRange() }
     val folder = containingFolder
     if (folder != null) {
         BrowserScreen(startPath = folder, onNavigateUp = { containingFolder = null })
@@ -173,7 +202,7 @@ fun IndexedFilesScreen(category: FileCategory?, title: String, onBack: () -> Uni
                 }
             }
         }, navigationIcon = { IconButton(onClick = {
-            if (pickingRange) cancelRange() else if (selection.isEmpty()) onBack() else selection = emptySet()
+            if (pickingRange) abortRange() else if (selection.isEmpty()) onBack() else selection = emptySet()
         }) { Icon(Icons.Filled.ArrowBack, null) } },
             actions = {
                 if (!pickingRange && selection.isEmpty()) {
@@ -249,7 +278,7 @@ fun IndexedFilesScreen(category: FileCategory?, title: String, onBack: () -> Uni
             Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(if (rangeStart == null) R.string.recent_pick_first else R.string.recent_pick_last),
                     style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f).testTag("recent_range_hint"))
-                TextButton(onClick = { cancelRange() },
+                TextButton(onClick = { abortRange() },
                     colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface)) {
                     Text(stringResource(R.string.cancel))
                 }
@@ -288,7 +317,8 @@ fun IndexedFilesScreen(category: FileCategory?, title: String, onBack: () -> Uni
                     onLongClick = if (pickingRange) null else longSelect,
                 ).padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (pickingRange || selectionMode || selection.isNotEmpty())
-                        Checkbox(path in selection || (pickingRange && path == rangeStart), { selectOrOpen() })
+                        Checkbox(path in selection || (pickingRange && path == rangeStart), { selectOrOpen() },
+                            modifier = Modifier.testTag("row_check_${item.name}"))
                     Box {
                         FileIcon(item, thumbnailSize.listDp)
                         if (item.file.absolutePath in favoritePaths) {

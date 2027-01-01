@@ -124,6 +124,9 @@ class RecentFilesToolsTest {
             tag("recent_menu").click(); tag("recent_range_menu").click()
             row(last).click()
             text(enDe("Tap the last file (B).", "Tippe auf die letzte Datei (B)."))
+            // The first pick has to confirm itself on the row, otherwise A–B looks dead.
+            assertNotNull("The first pick must show as selected",
+                device.wait(Until.findObject(By.res("row_check_$last").checked(true)), 5000))
             screenshot("range-pick-last")
             row(first).click()
             selected(3)
